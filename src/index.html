@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Knapptokig!</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Pix;src:url(data:font/woff2;base64,%%PIX%%) format("woff2")}
+@font-face{font-family:Jersey;src:url(data:font/woff2;base64,%%JERSEY%%) format("woff2")}
+/*CSS*/%%CSS%%</style>
+</head>
+<body>
+<canvas id="gl"></canvas><canvas id="fx"></canvas>
+<div id="app" hidden><main id="board"></main><section id="pods"></section></div><div id="curt"><i></i><i></i></div><div id="toast" class="sub" role="status"></div>
+<div id="title"><h1>Knapp<b>tokig!</b></h1><p class="sub">A party game for 2–4 players. Grab a controller each!</p>
+<div class="row"><button id="go">Connect Buzz controllers</button><button id="kb" class="alt">Play with keyboard</button></div><p class="help" id="msg" role="status"></p></div>
+<div id="how" hidden></div><div id="cnt"></div><div id="tools"><button id="bHid" hidden>Connect controllers</button><button id="bVoice">Voice</button><button id="bMus">Music: on</button><button id="bSnd">Sound: on</button><button id="bFull">Full screen</button><button id="bPause" hidden>Pause</button></div>
+<div id="pause" hidden><h2 class="big">Paused</h2><p class="sub" id="pmsg"></p><div class="row"><button id="resume">Continue</button><button id="quit" class="alt">Quit to lobby</button></div></div>
+<script>%%FIGS%%</script><script>%%WORLD%%</script><script>%%MUSIC%%</script>
+<script>
+'use strict';
+const $=q=>document.querySelector(q),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
+const shuffle=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const COL={b:'BLUE',o:'ORANGE',g:'GREEN',y:'YELLOW'},CK=['b','o','g','y'];
+const store={get(k,d){try{return JSON.parse(localStorage['kt_'+k])??d}catch{return d}},set(k,v){try{localStorage['kt_'+k]=JSON.stringify(v)}catch{}}};
+
+/* ---------- Ljud ---------- */
+let ac,sound=store.get('snd',true),voice=store.get('voice',true);
+function tone(f,d=.15,type='square',v=.12,at=0,f2){if(!ac||!sound)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
+ o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+ g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+function boom(){if(!ac||!sound)return;const n=ac.sampleRate*1.1|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3;
+ const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=900;g.gain.value=.8;s.connect(f).connect(g).connect(ac.destination);s.start();tone(120,.8,'sine',.5,0,30)}
+const S={seat:i=>tone([330,415,494,659][i],.28,'triangle',.3),ok:()=>{tone(660,.1);tone(990,.18,'square',.12,.09)},bad:()=>tone(150,.35,'sawtooth',.16,0,90),
+ tick:()=>tone(1100,.04,'square',.07),go:()=>tone(880,.4,'square',.15),count:()=>tone(440,.15),pop:()=>tone(500,.08,'triangle',.25,0,800),
+ fan:()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,i==5?.7:.16,'square',.12,i*.13))};
+/* Engelska röster, bäst först: Edges naturliga röster, sedan Googles, sist datorns egna */
+let vName=store.get('vname','');const vRank=v=>(/natural/i.test(v.name)?100:/google/i.test(v.name)?60:/siri|premium|enhanced/i.test(v.name)?70:/samantha|daniel|serena|karen/i.test(v.name)?40:0)+(/en.?GB/i.test(v.lang)?6:/en.?US/i.test(v.lang)?5:0)+(/sonia|libby|ryan|aria|jenny|guy|emma|ava|andrew|brian/i.test(v.name)?8:0)-(/multilingual/i.test(v.name)?1:0);
+const voices=()=>window.speechSynthesis?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)).sort((a,b)=>vRank(b)-vRank(a)).slice(0,6):[],myVoice=()=>{const l=voices();return l.find(v=>v.name==vName)||l[0]},vShort=v=>v?v.name.replace(/Microsoft|Google|Online|\(Natural\)|Desktop| - .*/g,'').trim()||'On':'None';
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>lab();
+function say(t){if(!('speechSynthesis'in window))return;speechSynthesis.cancel();if(!voice||!sound||!t)return;const v=myVoice();if(!v)return;
+ const u=new SpeechSynthesisUtterance(t.replace(/…/g,','));u.voice=v;u.lang=v.lang;u.rate=1.04;u.pitch=1.03;speechSynthesis.speak(u)}
+
+/* ---------- Buzz-kontroller via WebHID ----------
+   In:  5 byte, knapparna ligger i byte 2-4, fem bitar per handkontroll: röd, gul, grön, orange, blå.
+   Ut:  7 byte, [0, lampa1, lampa2, lampa3, lampa4, 0, 0] med 0xFF för tänd. */
+const BITS=['r','y','g','o','b'],FILTERS=[{vendorId:0x54c,productId:0x1000},{vendorId:0x54c,productId:2}];
+const isBuzz=d=>/buzz/i.test(d.productName)||FILTERS.some(f=>f.vendorId==d.vendorId&&f.productId==d.productId);
+const hid={dev:null,prev:0,busy:false,sent:'',
+ async open(d){if(!d||this.dev)return !!this.dev;try{if(!d.opened)await d.open()}catch(e){this.err=e;return false}
+  this.dev=d;this.prev=0;this.sent='';this.ledFail=0;d.oninputreport=e=>this.read(e.data);$('#bHid').hidden=true;pushLamps();return true},
+ read(v){if(v.byteLength<5)return;const s=v.getUint8(2)|v.getUint8(3)<<8|(v.getUint8(4)&15)<<16,nw=s&~this.prev,up=this.prev&~s;this.prev=s;for(let i=0;i<20;i++)if(up>>i&1)release(i/5|0,BITS[i%5]);if(!nw)return;
+  const now=performance.now(),ev=[];for(let i=0;i<20;i++)if(nw>>i&1)ev.push([i/5|0,BITS[i%5]]);
+  for(const[a,b]of shuffle(ev))down(a,b,now)},           // slumpad ordning: ingen plats gynnas vid exakt samtidiga tryck
+ async leds(l){const key=l.map(Number).join('');if(!this.dev||this.busy||key==this.sent||this.ledFail>5)return;this.busy=true;
+  try{await this.dev.sendReport(0,new Uint8Array([0,...l.map(x=>x?255:0),0,0]));this.sent=key;this.ledFail=0}catch(e){this.ledFail++}
+  this.busy=false;pushLamps()},
+ async auto(){if(!navigator.hid)return false;const d=(await navigator.hid.getDevices()).find(isBuzz);return this.open(d)},
+ async ask(all){const d=await navigator.hid.requestDevice({filters:all?[]:FILTERS});return d.length?this.open(d.find(isBuzz)||d[0]):null}};
+if(navigator.hid){navigator.hid.addEventListener('disconnect',e=>{if(e.device!==hid.dev)return;hid.dev=null;$('#bHid').hidden=false;if(token&&!inLobby)setPause(true,'The controllers were disconnected. Plug the USB cable back in and the game will find them.')});
+ navigator.hid.addEventListener('connect',async e=>{if(isBuzz(e.device)&&await hid.open(e.device)){$('#pmsg').textContent='The controllers are back!';titleMsg()}})}
+
+/* ---------- Lampor ---------- */
+let ready3d=false,lamps=[0,0,0,0],pattern=null,pat0=0;
+function pushLamps(){P.forEach((p,i)=>p.el?.classList.toggle('lit',!!lamps[i]));if(ready3d)W.lamps(lamps);hid.leds(lamps.map((x,i)=>P[i].on&&P[i].bot?0:x))}
+function setLamps(l){pattern=null;lamps=[0,1,2,3].map(i=>l[i]?1:0);pushLamps()}
+function lamp(i,on){if(pattern){pattern=null;lamps=[0,0,0,0]}lamps[i]=on?1:0;pushLamps()}
+const allLamps=on=>setLamps([0,1,2,3].map(i=>on&&P[i].on));
+function pat(f){pattern=f;pat0=performance.now()}
+const chase=t=>{const a=act(),k=a.length?a[(t/160|0)%a.length].i:(t/160|0)%4;return[0,1,2,3].map(i=>i==k)};
+const blink=(ids,ms=160)=>t=>[0,1,2,3].map(i=>ids.includes(i)&&(t/ms|0)%2==0);
+setInterval(()=>{hid.sent='';pushLamps()},3000);      // påminn kontrollerna om lampläget ifall ett kommando gick förlorat
+
+/* ---------- Klocka, tryck och paus ---------- */
+let token=null,cur=null,paused=false,pausedAt=0,inLobby=false;
+const phases=new Set();let last=performance.now();
+function loop(){requestAnimationFrame(loop);const now=performance.now(),raw=now-last,frz=stopT>0&&!paused,dt=paused||frz?0:Math.min(100,raw);if(frz)stopT-=raw;last=now;if(ready3d){W.update(dt,now);place3d();W.render();if(!document.hidden&&!paused)W.perf(raw)}
+ if(!paused)stepFx(dt);
+ if(pattern&&!paused){const l=pattern(Math.max(0,now-pat0)).map(Number);if(l.join()!=lamps.join()){lamps=l;pushLamps()}}
+ for(const p of[...phases]){if(p.tok.dead){phases.delete(p);p.rej(p.tok);continue}p.t+=dt;if(p.tick&&!p.over)p.tick(p.t,p.done);if(p.botfn)for(const q of P)if(q.on&&(q.bot||p.demo)&&!p.over)p.botfn(q,p.t,(b,h)=>{if(p.over)return;if(h===undefined)press(q.i,b,performance.now(),1);else if(!!held[q.i][b]!=!!h){if(h){held[q.i][b]=1;press(q.i,b,performance.now(),1)}else release(q.i,b)}});if(p.t>=p.ms)p.done()}}
+/* Kör en fas: högst ms millisekunder, onPress(plats,knapp,tid,klar), tick(tid,klar) */
+function phase(ms,onPress,tick,botfn){return new Promise((res,rej)=>{const p={ms,tick,botfn,t:0,tok:token,rej,over:false,demo:mode=='demo'};
+ p.done=v=>{if(p.over)return;p.over=true;phases.delete(p);if(cur===p)cur=null;res(v)};
+ if(onPress){p.press=(i,b,now)=>onPress(i,b,p.t+Math.max(0,Math.min(100,now-last)),p.done);cur=p}phases.add(p)})}
+const sleep=ms=>phase(ms);
+/* held[i].r är sant så länge knappen är nere. Riktiga knappar går via down/up, datorspelare sätter det själva. */
+let held=[{},{},{},{}];const down=(i,b,now)=>{P[i].seen=true;if(P[i].on&&!P[i].bot&&mode!='demo')held[i][b]=1;press(i,b,now)},release=(i,b)=>{held[i][b]=0};
+function press(i,b,now=performance.now(),ai=0){if(mode=='demo'&&!ai){if(!paused&&P[i].on&&b=='r'&&skip&&now-skip.t0>1500)skip.go();else if(paused&&b=='r'&&now-pausedAt>1200)setPause(false);return}if(paused){if(b=='r'&&now-pausedAt>1200)setPause(false);return}if(!inLobby&&(!P[i].on||(P[i].bot&&!ai))){if(b=='r'&&token&&!P[i].join){P[i].join=true;toast('One more player joins in the next game')}return}
+ if(P[i].on){P[i].seen=true;W.press(i,b)}if(cur&&!cur.over)cur.press(i,b,now)}
+function setPause(on,msg=''){if(on&&(!token||inLobby))return;paused=on;last=pausedAt=performance.now();$('#pause').hidden=!on;$('#pmsg').textContent=msg||'Press a red button to continue';if(on&&window.speechSynthesis)speechSynthesis.cancel()}
+const KEYS=[['Digit1','Digit2','Digit3','Digit4','Digit5'],['KeyQ','KeyW','KeyE','KeyR','KeyT'],['KeyA','KeyS','KeyD','KeyF','KeyG'],['KeyZ','KeyX','KeyC','KeyV','KeyB']];
+addEventListener('keydown',e=>{if(e.target.matches('input')){if(e.key=='Enter'||e.key=='Escape')e.target.blur();return}if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.code=='Escape'||e.code=='KeyP')return setPause(!paused);
+ KEYS.forEach((r,i)=>{const k=r.indexOf(e.code);if(k>=0){e.preventDefault();down(i,['r','b','o','g','y'][k])}})});
+addEventListener('keyup',e=>KEYS.forEach((r,i)=>{const k=r.indexOf(e.code);if(k>=0)release(i,['r','b','o','g','y'][k])}));addEventListener('blur',()=>held.forEach((h,i)=>{if(!P[i].bot)held[i]={}}));
+
+/* ---------- Figurer och 3D ---------- */
+const NAMES=W.names;let PIX=[],ICON={};
+const icon=k=>`<img class="ic" alt="" src="${ICON[k]}">`;
+
+async function start3d(){try{await Promise.all([document.fonts.load('8px Pix'),document.fonts.load('14px Jersey'),W.load()]);W.init($('#gl'));W.set('title');W.seatSet(P.map(()=>({show:false})));PIX=W.portraits();ICON=W.icons();ready3d=true;addEventListener('resize',()=>{W.resize();fit()});fit();last=performance.now();requestAnimationFrame(loop)}
+ catch(e){console.error(e);$('#msg').textContent='The graphics could not start. Reload the page.';throw e}}
+function place3d(){if(!token)return;const w=W.pt(W.podW(),0)[0]-W.pt(0,0)[0],px=W.pt(0,1)[1];P.forEach((p,i)=>{if(!p.el||p.el.hidden)return;const[a,b]=W.px(i,'desk'),[c,d]=W.px(i);p.el.style.setProperty('--pw',w|0);p.el.style.transform=`translate(${a}px,${b}px)`;p.nt.style.transform=`translate(${c}px,${Math.max(d,px*34,cardB)}px)`})}
+
+/* ---------- Effekter ---------- */
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,fx=$('#fx'),fc=fx.getContext('2d');let parts=[];
+let fk=1;const fit=()=>{const[w,h]=W.size;fx.width=w*2;fx.height=h*2;fk=W.pt(0,1)[1]/2;fx.style.width=w*2*fk+'px';fx.style.height=h*2*fk+'px';document.documentElement.style.setProperty('--frame','url('+W.frame()+')')};
+const CONF=['#ff3a2a','#2f7df0','#ff7a14','#2fb84f','#ffd02e','#fff8e4'];
+function burst(x,y,n,o={}){if(calm)return;const u=innerHeight/900;for(let i=0;i<n;i++){const a=o.up?rnd(-2.5,-.64):rnd(0,6.283),s=rnd(.2,1)*(o.v||520)*u;
+ parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,g:(o.g??900)*u,l:0,m:rnd(.5,1)*(o.life||1),c:pick(o.c||CONF),s:rnd(.5,1)*(o.size||14)*u,k:o.k||'r',r:rnd(0,6)})}if(n>11&&!o.up)parts.push({x,y,vx:0,vy:0,g:0,l:0,m:.32,c:'#fff',s:(o.v||520)*u*.17,k:'o'});if(parts.length>900)parts.splice(0,parts.length-900)}
+function stepFx(dt){if(!parts.length)return;fc.clearRect(0,0,fx.width,fx.height);dt/=1000;parts=parts.filter(p=>(p.l+=dt)<p.m&&p.y<innerHeight+40);
+ for(const p of parts){p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;const f=1-p.l/p.m,x=p.x/fk|0,y=p.y/fk|0;fc.fillStyle=p.c;
+  if(p.k=='o'){const z=p.s/fk*(1-f*f)+3,w=Math.max(1,f*7|0);for(let a=0;a<40;a++)fc.fillRect(x+Math.cos(a*.157)*z-w/2|0,y+Math.sin(a*.157)*z*.8-w/2|0,w,w);if(f>.6)for(let a=0;a<4;a++){const c=Math.cos(a*1.571),q=Math.sin(a*1.571);for(let d=0;d<z*1.3;d+=2){const h=Math.max(1,5-d/z*4|0);fc.fillRect(x+c*d-h/2|0,y+q*d-h/2|0,h,h)}}}
+  else if(p.k=='s'){const m=W.puff(p.c,Math.max(1,Math.round(p.s/fk/2*(1.35-f*.8)*(f<.25?f*4:1))));fc.drawImage(m,x-m.width/2|0,y-m.height/2|0)}
+  else if(p.k=='c'){const z=Math.max(1,Math.round(p.s*1.3/fk*f)),e=z>>2;fc.fillRect(x-(z>>1)+e,y-(z>>1),z-2*e,z);fc.fillRect(x-(z>>1),y-(z>>1)+e,z,z-2*e);if(z>4){fc.fillStyle='#ffffff90';fc.fillRect(x-(z>>1)+e,y-(z>>1)+1,z>>2,z>>2)}}else{const z=Math.max(1,Math.round(p.s/fk));fc.fillRect(x,y,z,Math.max(1,Math.round(z*Math.abs(Math.cos(p.l*8+p.r)))))}}
+ fc.globalAlpha=1;if(!parts.length)fc.clearRect(0,0,fx.width,fx.height)}
+const cheer=(i,n=26)=>burst(...W.px(i,'body'),n,{up:1,v:650});
+function shake(){if(!calm)W.shake(1)}
+function confetti(){for(let i=0;i<7;i++)setTimeout(()=>{if(!paused){burst(innerWidth*rnd(.05,.95),innerHeight*.12,45,{v:420,g:330,life:3.4,size:18})}},i*350)}
+
+%%CORE%%
+let nb;function hiss(d,v,at=0,hz=5000){if(!ac||!sound)return;if(!nb){nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const x=nb.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1}
+ const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime+at;s.buffer=nb;f.type='highpass';f.frequency.value=hz;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+d);s.connect(f).connect(g).connect(ac.destination);s.start(t,rnd(0,.8),d+.05)}
+S.clap=()=>{for(let i=0;i<46;i++)hiss(.03,rnd(.02,.08),rnd(0,1.5),1300)};S.whoosh=()=>{hiss(.3,.1,0,2500);tone(300,.25,'sine',.1,0,900)};S.coin=()=>{tone(1320,.07,'square',.06);tone(1760,.16,'square',.06,.06)};
+S.bonk=()=>{tone(240,.12,'sine',.45,0,70);hiss(.05,.15,0,900)};S.siren=()=>{for(let i=0;i<4;i++)tone(i%2?600:850,.2,'sawtooth',.12,i*.2)};
+
+/* ---------- Spelare ---------- */
+const P=[0,1,2,3].map(i=>({i,on:false,bot:false,ch:i,name:'',score:0,ready:false,st:{}}));
+const act=()=>P.filter(p=>p.on),hum=()=>P.filter(p=>p.on&&!p.bot),nm=p=>p.name||NAMES[p.ch],stat=(i,k,n=1)=>P[i].st[k]=(P[i].st[k]||0)+n;
+const face=p=>`<img class="fc" alt="" src="${PIX[p.ch]}">`,freeCh=p=>{while(P.some(q=>q!==p&&q.on&&q.ch==p.ch))p.ch=(p.ch+1)%NAMES.length};
+function buildPods(){$('#pods').innerHTML=P.map(p=>`<div class="pod"><div class="pl"><input class="name" id="n${p.i}" maxlength="12" autocomplete="off" aria-label="Name of player ${p.i+1}"><div class="score"></div></div></div>`).join('')+P.map(()=>'<div class="nt"><div class="note"></div><div class="tip"></div></div>').join('');
+ P.forEach(p=>{p.el=$('#pods').children[p.i];p.nt=$('#pods').children[p.i+4];p.tp=p.nt.lastChild;p.el.querySelector('input').oninput=e=>{p.name=e.target.value.trim();e.target.classList.toggle('lng',e.target.value.length>8)}})}
+function pods(){const top=Math.max(...P.map(p=>p.on?p.score:0));W.seatSet(P.map(p=>({show:p.on||inLobby,on:p.on,ch:p.ch,lead:!inLobby&&p.on&&top>0&&p.score==top})));
+ P.forEach(p=>{const n=p.el.querySelector('input');p.el.hidden=p.nt.hidden=!inLobby&&!p.on;p.el.classList.toggle('off',!p.on);n.readOnly=!inLobby||!p.on;if(document.activeElement!==n)n.value=p.on?nm(p):'Free';n.classList.toggle('lng',n.value.length>8);
+ p.el.querySelector('.score').textContent=inLobby?(p.on?(p.bot?'Computer':p.ready?'Ready!':''):''):p.score})}
+function note(i,t='',k=''){const e=P[i].nt.firstChild;e.textContent=t;e.className='note pop '+k}
+function mood(i,m=''){P[i].el.classList.remove('happy','sad','soot');if(m)P[i].el.classList.add(...m.split(' '));W.mood(i,m)}
+function clean(){P.forEach(p=>{note(p.i);mood(p.i);tip(p.i)})}
+let cardB=0,tt;function toast(t){$('#toast').textContent=t;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',4500)}
+const card=(h,c='')=>{W.camTo('card');board(`<div class="card ${c}">${h}</div>`)};
+function board(h,c=''){const b=$('#board');b.className=c;b.innerHTML=h;const cd=$('.card');cardB=cd?cd.getBoundingClientRect().bottom+W.pt(0,8)[1]:0;$('#curt').classList.remove('shut')}
+function studio(n='studio'){if(W.cur?.name!=n)W.set(n);W.home();$('#pods').classList.remove('mini')}
+const scene=(name,h='',o)=>{const s=W.set(name,o);W.home();board(`<div class="ov">${h}</div>`,name);return s};
+const ov=(h,c)=>{const e=$('.ov');e.innerHTML=h;if(c!=null)e.className='ov '+c};
+async function shut(){$('#curt').classList.add('shut');S.whoosh();await sleep(480)}
+const chip=(k,t)=>`<span class="chip ${k}">${t}</span>`,plate=(t,c='')=>`<div class="plate ${c}">${t}</div>`,top_=t=>`<div class="top">${t}</div>`;
+const bar='<div class="bar"><i></i></div>',setBar=f=>{const e=$('.bar i');if(e)e.style.transform=`scaleX(${Math.max(0,1-f)})`};
+
+/* ---------- Datorspelare ----------
+   De spelar via samma press() som människorna och får samma villkor. sk = skicklighet 0-1. */
+const LVL=[['Easy',.3],['Medium',.6],['Hard',.9]];let lv=store.get('lv',1);
+const sk=p=>Math.max(.05,Math.min(1,LVL[lv][1]+(p.i%3-1)*.07)),gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+/* once(f): f(p) ger [tid, knapp]; datorspelaren trycker en gång vid den tiden */
+const once=f=>{const m={};return(p,t,hit)=>{const q=m[p.i]||(m[p.i]=f(p)||[1e9]);if(!q.d&&t>=q[0]){q.d=1;hit(q[1])}}};
+
+/* ---------- Frågor ---------- */
+%%DATA%%
+function draw(key,list,n){let used=new Set(store.get(key,[])),free=list.map((_,i)=>i).filter(i=>!used.has(i));if(free.length<n){used=new Set();free=list.map((_,i)=>i)}
+ const out=shuffle(free).slice(0,n);out.forEach(i=>used.add(i));store.set(key,[...used]);return out.map(i=>list[i])}
+/* Fråga med fyra färgade svar. Visar vem som svarade vad när allt är låst. */
+const optsHtml=o=>`<div class="opts">${o.map((t,k)=>`<div class="btn ${CK[k]}${t.includes('class="ic"')?' gm':''}" data-k="${k}">${t}<span class="who2"></span></div>`).join('')}</div>`;
+async function answers(ms,n=4,bot){const got={};allLamps(0);
+ await phase(ms,(i,b,t,done)=>{const k=CK.indexOf(b);if(k<0||k>=n||i in got)return;got[i]={k,t:Math.round(t)};lamp(i,1);note(i,'Locked in!');S.pop();if(Object.keys(got).length==act().length)done()},t=>setBar(t/ms),bot);
+ return got}
+const reveal=got=>document.querySelectorAll('.opts .btn').forEach((e,k)=>{e.querySelector('.who2').innerHTML=act().filter(p=>got[p.i]?.k==k).map(face).join('')});
+const byTime=a=>a.sort((x,y)=>x[1]-y[1]),zero=()=>Object.fromEntries(act().map(p=>[p.i,0]));
+
+/* Bygger ett minfält där siffrorna räcker för att räkna ut alla fyra färgade rutor: tre minor och en säker.
+   extra = antal okända gråa rutor, som gör fältet svårare. */
+function mineField(extra){const C=7,R=5,nb=i=>{const x=i%C,y=i/C|0,o=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if((a||b)&&x+a>=0&&x+a<C&&y+b>=0&&y+b<R)o.push(i+a+b*C);return o};
+ for(let e=extra,n=0;;n++){if(n>400){n=0;e=Math.max(0,e-1)}const hid=[Math.random()*C*R|0];while(hid.length<4+e){const c=pick(nb(pick(hid)));if(!hid.includes(c))hid.push(c)}
+  const cs=shuffle(hid).slice(0,4),safe=Math.random()*4|0,mine=new Set(cs.filter((_,k)=>k!=safe));hid.forEach(h=>{if(!cs.includes(h)&&Math.random()<.45)mine.add(h)});
+  const num={};for(let i=0;i<C*R;i++)if(!hid.includes(i))num[i]=nb(i).filter(j=>mine.has(j)).length;
+  const eq=Object.keys(num).map(i=>[hid.reduce((m,h,k)=>nb(+i).includes(h)?m|1<<k:m,0),num[i]]).filter(q=>q[0]),bits=x=>{let c=0;while(x){x&=x-1;c++}return c},want=cs.reduce((m,c)=>mine.has(c)?m|1<<hid.indexOf(c):m,0),mask=cs.reduce((m,c)=>m|1<<hid.indexOf(c),0);
+  let ok=true;for(let m=0;m<1<<hid.length&&ok;m++)if((m&mask)!=want&&eq.every(([k,s])=>bits(m&k)==s))ok=false;if(ok)return{C,R,hid,cs,safe,mine,num}}}
+
+/* ---------- Minispel. Varje spel returnerar {plats: varde}, hogst vinner ---------- */
+const G={
+%%G5%%
+/* ---- fyra spel inspirerade av klassiker: Snake, 2048, Minröj och Tower ---- */
+snake:{name:"Snake Pit",short:"Eat apples, don't crash",goal:"Eat apples. Don't crash into a snake!",keys:[["b", "Up"], ["y", "Down"], ["o", "Left"], ["g", "Right"]],
+async play(){const v=zero(),sc=scene('snake','<div class="top" id="mt"></div>'),C=sc.C,RW=sc.R,T=60000,a=act();W.camTo('low');$('#pods').classList.add('mini');a.forEach(p=>note(p.i,nm(p)));music('orm');
+ const D={b:[0,-1],g:[1,0],y:[0,1],o:[-1,0]},key=(x,y)=>x+y*C,wrap=(x,y)=>[(x+C)%C,(y+RW)%RW],sn=sc.sn,glow={},back={},mind={};let ns=900,step=0,notes=true;
+ const taken=()=>{const s=new Set(sc.ap.map(q=>key(q.x,q.y)));for(const i in sn)if(sn[i])sn[i].c.forEach(c=>s.add(key(...c)));return s};
+ const spawn=(i,x,y)=>{const s=taken();for(let n=0;n<80&&x==null;n++){const X=Math.random()*(C-12)|0,Y=Math.random()*RW|0;if([0,1,2,3,4,5,6,7].every(k=>!s.has(key(X+k,Y)))){x=X+3;y=Y}}if(x==null)return false;sn[i]={c:[0,1,2,3].map(k=>[x-k,y]),d:'g',q:[],grow:0};return true};
+ const apple=()=>{const s=taken();for(let n=0;n<200;n++){const x=Math.random()*C|0,y=Math.random()*RW|0;if(!s.has(key(x,y))){sc.ap.push({x,y,g:Math.random()<.14});return}}};
+ a.forEach((p,k)=>{spawn(p.i,8,3+Math.round(k*(RW-7)/(a.length-1)));sc.pts[p.i]=0});for(let k=0;k<a.length+3;k++)apple();
+ const crash=(i,t)=>{const[x,y]=sc.at(...sn[i].c[0]);sn[i]=null;back[i]=t+1500;v[i]=Math.max(0,v[i]-2);sc.pts[i]=v[i];note(i,'Crash! −2','bad');mood(i,'sad');stat(i,'crash');S.bad();burst(x,y,24,{v:300,life:.6,k:'c',g:0,c:['#fff8e4','#ff3a2a','#ffd02e']})};
+ const go=t=>{step++;const nx={};for(const p of a){const s=sn[p.i];if(!s)continue;while(s.q.length){const d=s.q.shift();if(D[d][0]!=-D[s.d][0]||D[d][1]!=-D[s.d][1]){s.d=d;break}}const h=s.c[0];nx[p.i]=wrap(h[0]+D[s.d][0],h[1]+D[s.d][1])}
+  const body=new Set();for(const i in nx)sn[i].c.forEach((c,k)=>{if(k<sn[i].c.length-1||sn[i].grow)body.add(key(...c))});
+  const dead=Object.keys(nx).filter(i=>body.has(key(...nx[i]))||Object.keys(nx).some(j=>j!=i&&key(...nx[j])==key(...nx[i])));
+  for(const i in nx){if(dead.includes(i))continue;const s=sn[i];s.c.unshift(nx[i]);if(s.grow)s.grow--;else s.c.pop();const k=sc.ap.findIndex(q=>q.x==nx[i][0]&&q.y==nx[i][1]);
+   if(k>=0){const q=sc.ap.splice(k,1)[0],pt=q.g?3:1;v[i]+=pt;sc.pts[i]=v[i];stat(i,'apple',pt);s.grow+=q.g?4:2;note(i,'+'+pt,'good');glow[i]=t+350;lamp(+i,1);q.g?S.coin():S.pop();burst(...sc.at(...nx[i]),q.g?18:8,{v:220,life:.45,k:'c',g:0,c:q.g?['#ffd02e','#fff']:['#ff3a2a','#8ce89a']});apple()}}
+  dead.forEach(i=>crash(+i,t))};
+ await phase(T,(i,b,t)=>{const s=sn[i];if(s&&D[b]&&s.q.length<2&&s.q.at(-1)!=b)s.q.push(b)},
+  t=>{while(t>=ns){go(t);ns+=120-40*t/T}if(notes&&t>2600){notes=false;a.forEach(p=>note(p.i))}$('#mt').textContent=`${Math.ceil((T-t)/1000)} seconds left`;hurry(T-t);
+   for(const i in glow)if(t>glow[i]){lamp(+i,0);note(+i);delete glow[i]}for(const i in back)if(t>back[i]&&spawn(+i)){delete back[i];mood(+i);note(+i)}},
+  (p,t,hit)=>{const s=sn[p.i];if(!s||mind[p.i]==step)return;mind[p.i]=step;if(Math.random()<(1-sk(p))*.22)return;const full=new Set();for(const i in sn)if(sn[i])sn[i].c.forEach(c=>full.add(key(...c)));const h=s.c[0],dist=(a,b,n)=>{const d=Math.abs(a-b);return Math.min(d,n-d)};
+   const near=sc.ap.map(q=>[dist(q.x,h[0],C)+dist(q.y,h[1],RW)-(q.g?6:0),q]).sort((x,y)=>x[0]-y[0])[0]?.[1];if(!near)return;let best=null,bs=1e9;
+   for(const d in D){if(D[d][0]==-D[s.d][0]&&D[d][1]==-D[s.d][1])continue;const n=wrap(h[0]+D[d][0],h[1]+D[d][1]);if(full.has(key(...n)))continue;const room=Object.values(D).filter(e=>!full.has(key(...wrap(n[0]+e[0],n[1]+e[1])))).length;const z=dist(near.x,n[0],C)+dist(near.y,n[1],RW)+(room<1?60:room<2?8:0)+(Object.keys(sn).some(j=>j!=p.i&&sn[j]&&dist(sn[j].c[0][0],n[0],C)+dist(sn[j].c[0][1],n[1],RW)<2)?9:0)+(d==s.d?-.5:0);if(z<bs){bs=z;best=d}}if(best&&best!=s.d)hit(best)});
+ allLamps(0);music();clean();const m=Math.max(...Object.values(v));a.forEach(p=>{note(p.i,v[p.i]+' points',v[p.i]==m?'good':'');if(v[p.i]==m){mood(p.i,'happy');cheer(p.i)}});ov(plate('Time is up!','big'));S.ok();S.clap();await sleep(2600);$('#pods').classList.remove('mini');return v}},
+
+twos:{name:"Double Up",short:"Join equal numbers",goal:"Slide the tiles. Two equal numbers join and give you points!",keys:[["b", "Up"], ["y", "Down"], ["o", "Left"], ["g", "Right"]],
+async play(){const v=zero(),sc=scene('twos','<div class="top" id="mt"></div>'),T=70000,a=act(),bd=sc.bd,lock={},nx={};music('klura');let lead='';
+ const free=b=>{const o=[];for(let i=0;i<16;i++)if(!b.some(q=>q.x==i%4&&q.y==i>>2))o.push(i);return o},add=(i,t)=>{const f=free(bd[i]);if(f.length){const k=pick(f);bd[i].push({v:Math.random()<.9?2:4,x:k%4,y:k>>2,px:k%4,py:k>>2,t,n:1})}};
+ /* Skjuter alla rutor. Ger det nya brädet, poängen och om något hände. */
+ const slide=(b,d,t)=>{const out=[];let g=0,moved=false,big=0;for(let r=0;r<4;r++){const hor=d=='o'||d=='g',rev=d=='g'||d=='y',ln=b.filter(q=>(hor?q.y:q.x)==r).sort((x,y)=>((hor?x.x-y.x:x.y-y.y))*(rev?-1:1));let at=0,last=null;
+   for(const q of ln){if(last&&last.v==q.v&&!last.m){last.v*=2;last.m=1;g+=last.v;big=Math.max(big,last.v);moved=true;continue}const c=rev?3-at:at;last={v:q.v,x:hor?c:r,y:hor?r:c,px:q.x,py:q.y,t,m:0};if(last.x!=q.x||last.y!=q.y)moved=true;out.push(last);at++}}return{out,g,moved,big}};
+ a.forEach(p=>{bd[p.i]=[];add(p.i,0);add(p.i,0);sc.pts[p.i]=0});
+ await phase(T,(i,b,t)=>{if(b=='r'||t<(lock[i]||0))return;const s=slide(bd[i],b,t);if(!s.moved)return;bd[i]=s.out;v[i]+=s.g;sc.pts[i]=v[i];P[i].st.tile=Math.max(P[i].st.tile||0,s.big);add(i,t);if(s.g){s.big>=64?S.coin():S.pop();if(s.big>=32){note(i,s.big+'!','good');nx['n'+i]=t+700;cheer(i,s.big>=128?24:8)}}
+   if(!free(bd[i]).length&&CK.every(d=>!slide(bd[i],d,t).moved)){lock[i]=t+1400;note(i,'Full!','bad');mood(i,'sad');S.bad()}},
+  t=>{sc.now=t;$('#mt').textContent=`${Math.ceil((T-t)/1000)} seconds left`;hurry(T-t);for(const p of a){const i=p.i;if(lock[i]&&t>=lock[i]){delete lock[i];bd[i]=[];add(i,t);add(i,t);note(i);mood(i)}if(nx['n'+i]&&t>nx['n'+i]){delete nx['n'+i];if(!lock[i])note(i)}}
+   const m=Math.max(...a.map(p=>v[p.i])),w=a.filter(p=>m&&v[p.i]==m).map(p=>p.i);if(w.join()!=lead){lead=w.join();setLamps(P.map(p=>w.includes(p.i)))}},
+  (p,t,hit)=>{const i=p.i;if(t<(nx[i]??900)||lock[i])return;nx[i]=t+(1050-620*sk(p))*rnd(.7,1.3);let best=null,bs=-1;for(const d of CK){const s=slide(bd[i],d,t);if(!s.moved)continue;const z=s.g*2+(16-s.out.length)*2+(d=='y'?5:d=='o'?4:d=='g'?2:0)+rnd(0,(1.1-sk(p))*40);if(z>bs){bs=z;best=d}}if(best)hit(best)});
+ allLamps(0);music();clean();const m=Math.max(...Object.values(v));a.forEach(p=>{note(p.i,v[p.i]+' points',v[p.i]==m?'good':'');if(v[p.i]==m){mood(p.i,'happy');cheer(p.i)}});ov(top_('Time is up!'));S.ok();S.clap();await sleep(3200);return v}},
+
+mines:{name:"Mine Field",short:"Find the safe square",goal:"One coloured square is safe. Which? Numbers count the mines next to them.",keys:[["bogy", "Press the safe colour"]],
+async play(){const v=zero();music('klura');const sc=scene('mines'),N=6;
+ for(let r=0;r<N;r++){clean();allLamps(0);const f=mineField(r),ms=24000;sc.field(f);const h=top_(`Field ${r+1} of ${N}`)+plate('Which colour is safe?','ask1')+bar;ov(h);S.count();
+  const got=await answers(ms,4,once(p=>[rnd(3500,8000)+(1-sk(p))*4500+r*500,CK[Math.random()<.3+.6*sk(p)?f.safe:pick([0,1,2,3].filter(k=>k!=f.safe))]]));await sleep(350);sc.reveal();
+  const ok=byTime(Object.entries(got).filter(([,q])=>q.k==f.safe).map(([i,q])=>[+i,q.t]));let bad=0;
+  act().forEach(p=>{const q=got[p.i],k=ok.findIndex(x=>x[0]==p.i);if(k>=0){const g=act().length-ok.filter(x=>x[1]<ok[k][1]).length;v[p.i]+=g;note(p.i,'+'+g,'good');mood(p.i,'happy');if(!k)cheer(p.i,16)}else if(q){bad++;v[p.i]--;stat(p.i,'mine');note(p.i,'Bang! −1','bad');mood(p.i,'sad soot');burst(...sc.at(q.k),20,{v:420,life:.6,k:'c',c:['#ffd02e','#ff7a14','#fff']})}else note(p.i,'Too slow','bad')});
+  if(bad){boom();shake()}else ok.length?S.ok():S.bad();ov(top_(`Field ${r+1} of ${N}`)+plate(`${COL[CK[f.safe]][0]+COL[CK[f.safe]].slice(1).toLowerCase()} was safe`,'ask1'));await sleep(2700)}allLamps(0);return v}},
+
+tower:{name:"Tower Crane",short:"Drop it straight",goal:"Build the highest tower!",keys:[["r", "Drop the floor"]],
+async play(){const v=zero(),sc=scene('tower','<div class="top" id="mt"></div>'),T=50000,a=act(),st=sc.st,W0=44,aim={},glow={};music('bygge');
+ const next=(i,t)=>{const s=st[i];s.cur={w:s.bl.at(-1).w,x:s.side*25,t0:t,dir:s.side};s.side*=-1},pos=(i,t)=>{const s=st[i],c=s.cur,sp=26+Math.min(46,s.bl.length*1.9),d=((t-c.t0)/1000*sp)%100;return c.dir*(d<50?25-d:d-75)};
+ a.forEach((p,k)=>{st[p.i]={bl:[{x:0,w:W0}],bits:[],side:k%2?1:-1,cur:null};next(p.i,0)});
+ await phase(T,(i,b,t)=>{const s=st[i];if(b!='r'||!s.cur||t-s.cur.t0<120)return;const top=s.bl.at(-1),x=pos(i,t),w=s.cur.w,off=x-top.x,lv=s.bl.length;s.cur=null;glow[i]=t+600;
+   if(Math.abs(off)<=2){s.bl.push({x:top.x,w:Math.min(W0,w+3)});stat(i,'perf');note(i,'Perfect!','good');lamp(i,1);S.coin();burst(...sc.at(i),12,{v:260,life:.5,k:'c',c:['#ffd02e','#fff']});s.wait=t+120}
+   else if(Math.abs(off)>=w-1){s.bits.push({x,w,l:lv,v:0,y:0});for(let k=0;k<3&&s.bl.length>1;k++){const q=s.bl.pop();s.bits.push({...q,l:lv-1-k,v:-30-k*20,y:0})}s.bl.at(-1).w=Math.max(s.bl.at(-1).w,24);s.bl.at(-1).x=Math.max(-10,Math.min(10,s.bl.at(-1).x));stat(i,'ras');note(i,'Crash!','bad');mood(i,'sad');S.bad();s.wait=t+1300}
+   else{const l=Math.max(x-w/2,top.x-top.w/2),r=Math.min(x+w/2,top.x+top.w/2),nw=r-l;s.bl.push({x:(l+r)/2,w:nw});s.bits.push({x:off>0?r+(w-nw)/2:l-(w-nw)/2,w:w-nw,l:lv,v:0,y:0});note(i);S.bonk();s.wait=t+120}
+   v[i]=s.bl.length-1;P[i].st.tower=Math.max(P[i].st.tower||0,v[i])},
+  t=>{$('#mt').textContent=`${Math.ceil((T-t)/1000)} seconds left`;hurry(T-t);for(const p of a){const s=st[p.i];if(s.cur)s.cur.x=pos(p.i,t);else if(t>s.wait){mood(p.i);next(p.i,t)}if(glow[p.i]&&t>glow[p.i]){delete glow[p.i];lamp(p.i,0);if(s.cur)note(p.i)}}},
+  (p,t,hit)=>{const s=st[p.i];if(!s.cur)return;const id=s.cur.t0;if(aim[p.i]?.id!=id)aim[p.i]={id,e:gauss()*(1.12-sk(p))*17,t:id+rnd(450,1100),last:null};const q=aim[p.i],d=pos(p.i,t)-s.bl.at(-1).x-q.e;if(t>q.t&&q.last!=null&&(d==0||d*q.last<0)&&Math.abs(d)<9){q.id=null;hit('r')}else q.last=d});
+ allLamps(0);music();clean();const m=Math.max(...Object.values(v));a.forEach(p=>{st[p.i].cur=null;note(p.i,v[p.i]+(v[p.i]==1?' floor':' floors'),v[p.i]==m?'good':'');if(v[p.i]==m){mood(p.i,'happy');cheer(p.i)}});ov(plate('Time is up!','big'));S.ok();S.clap();await sleep(3200);return v}},
+
+bolt:{name:"Lightning Lamp",short:"Fastest finger",goal:"Press when YOUR lamp lights up. Not before!",keys:[["r", "Press!"]],
+async play(){const v=zero(),lure=['PRETZEL!','NOODLES!','NOT YET!','DRESS!','LAMP!','GOAT!','ALMOST!','RED FISH!','PRINCESS!','GO HOME!'];const sc=scene('storm');
+ for(let r=1;r<=5;r++){clean();allLamps(0);sc.hot(0);const own=r>3,out=new Set(),oops=act().filter(p=>p.bot&&Math.random()<(1-sk(p))*.13).map(p=>p.i),hd=top_(`Round ${r} of 5${own?'. Different times!':''}`),idle=()=>ov(hd+plate(own?'Watch your OWN lamp …':'Wait for the lamp …'));idle();
+  const wait=rnd(2000,6500);let next=rnd(900,2100),off=0;const words=shuffle(lure);
+  const fail=i=>{out.add(i);stat(i,'early');note(i,'Too early!','bad');mood(i,'sad');S.bad()};
+  await phase(wait,(i,b,t,done)=>{if(b!='r'||out.has(i))return;fail(i);if(out.size==act().length)done()},
+   t=>{if(t>next&&wait-t>500){ov(hd+plate(words.pop()||'HELLO!','huge pop'));S.count();off=t+650;next=t+rnd(1000,2200)}else if(off&&t>off){off=0;idle()}},once(p=>oops.includes(p.i)?[rnd(1200,wait),'r']:null));
+  const inn=act().filter(p=>!out.has(p.i)),tm=[],at={};let left=inn.length;
+  if(left){inn.forEach(p=>at[p.i]=own?rnd(0,2600):0);const lit=new Set(),go=t=>{const n=inn.filter(p=>!lit.has(p.i)&&t>=at[p.i]);if(!n.length)return;n.forEach(p=>{lit.add(p.i);lamps[p.i]=1;at[p.i]=t});pattern=null;pushLamps();if(!own)S.go()};
+   if(!own){sc.hot(1);ov(hd+plate('PRESS!','huge hotp'));go(0)}
+   await phase(own?4800:2000,(i,b,t,done)=>{if(b!='r'||out.has(i)||tm.some(x=>x[0]==i))return;if(!lit.has(i)){fail(i);if(!--left)done();return}
+     const ms=Math.round(t-at[i]);tm.push([i,ms]);lamp(i,0);note(i,ms+' ms','good');P[i].st.best=Math.min(P[i].st.best||9e9,ms);S.pop();if(!--left)done()},go,(()=>{const d={};return(p,t,hit)=>{if(!lit.has(p.i)||tm.some(x=>x[0]==p.i))return;d[p.i]=d[p.i]||490-250*sk(p)+gauss()*90;if(t-at[p.i]>d[p.i])hit('r')}})());
+   byTime(tm).forEach(([i,t])=>{const pl=tm.filter(x=>x[1]<t).length;v[i]+=(act().length-pl)*1e4-t;if(!pl){mood(i,'happy');cheer(i)}});
+   inn.forEach(p=>{if(!out.has(p.i)&&!tm.some(x=>x[0]==p.i))note(p.i,'Asleep?','bad')})}
+  ov(hd+(tm[0]?plate(`${esc(nm(P[tm[0][0]]))}: ${tm[0][1]} ms`,'big'):plate(inn.length?'Nobody made it!':'Everyone was too early!','big')));if(tm[0])S.ok();
+  allLamps(0);await sleep(2300)}sc.hot(0);return v}},
+
+run:{name:"Creep and Run",short:"Run in the light",goal:"Lamp on: run! Lamp off: stand still!",keys:[["r", "Tap fast to run"]],
+async play(){const v=zero(),GOAL=75,a=act(),ids=a.map(p=>p.i);music('skog');const sc=scene('run','<div class="rs"></div>');sc.start(a.length);W.run.start(ids);$('#pods').classList.add('mini');ids.forEach(i=>note(i,nm(P[i])));
+ const rs=(t,c='big')=>$('.rs').innerHTML=plate(t,c);rs('Wait for the lamp …');sc.night(1);await sleep(900);
+ let on=false,sw=1500,at=0;const nx={};
+ await phase(70000,(i,b,t,done)=>{if(b!='r')return;if(on){v[i]++;W.run.step(i);note(i);if(v[i]%3==0)burst(...W.px(i,'desk'),2,{v:90,g:-30,life:.5,size:16,k:'s',c:['#e9d5a9']});if(v[i]>=GOAL)done()}
+   else if(t-at>280){v[i]=Math.max(0,v[i]-4);note(i,'BOO!','bad');stat(i,'scare');W.jolt(i);S.bad()}W.run.pos(i,Math.min(1,v[i]/GOAL))},
+  t=>{if(t<sw)return;on=!on;at=t;sw=t+(on?rnd(900,3300):rnd(800,2600));allLamps(on);rs(on?'RUN!':'STOP!',on?'big':'big hotp');sc.night(!on);on?S.go():tone(200,.2);a.forEach(p=>{if(p.bot)nx[p.i]=on?t+rnd(200,420):Math.random()<(1-sk(p))*.3?t+rnd(290,420):1e9})},
+  (p,t,hit)=>{if(t>=(nx[p.i]??1e9)){nx[p.i]=on?t+1000/(4.2+3.6*sk(p))*rnd(.75,1.25):1e9;hit('r')}});
+ allLamps(0);sc.night(0);music();const best=Math.max(...Object.values(v));a.forEach(p=>{if(v[p.i]==best){mood(p.i,'happy');cheer(p.i,50)}else mood(p.i,'sad')});rs('Finish!');S.ok();S.clap();await sleep(2500);$('#pods').classList.remove('mini');return v}},
+
+mole:{name:"Mole Bash",short:"Bop the mole",goal:"Hit the moles first! Not the hedgehog.",keys:[["bogy", "Press the colour of the mole's hole"]],
+async play(){const v=zero(),hole=[null,null,null,null],lock={},glow={};music('skutt');const sc=scene('mole','<div class="top" id="mt"></div>');const T=38000;let next=700,sn=0;
+ const up=(k,type,t)=>{hole[k]={type,id:++sn,end:t+Math.max(850,1900-t/T*900)*(type=='gold'?.75:1)};sc.up(k,type)},down=k=>{hole[k]=null;sc.down(k)},bt={};
+ await phase(T,(i,b,t)=>{const k=CK.indexOf(b);if(k<0||t<(lock[i]||0))return;const m=hole[k];if(!m){lock[i]=t+650;note(i,'Miss!','bad');return}
+   const pt={mole:1,gold:3,spike:-2}[m.type],[x,y]=sc.at(k);hole[k]=null;sc.bonk(k);v[i]+=pt;note(i,(pt>0?'+':'−')+Math.abs(pt),pt>0?'good':'bad');
+   if(pt>0){pt>2?S.coin():S.bonk();burst(x,y,pt>2?40:16,{v:480,c:pt>2?['#ffd323','#fff']:['#7a5140','#ffd323','#fff3d9'],k:'c',life:.6});lamp(i,1);glow[i]=t+260}else{S.bad();lock[i]=t+900;stat(i,'ouch');mood(i,'sad');glow['m'+i]=t+700}},
+  t=>{for(const i in glow)if(t>glow[i]){i[0]=='m'?mood(+i[1]):lamp(+i,0);delete glow[i]}hole.forEach((m,k)=>{if(m&&t>m.end)down(k)});$('#mt').textContent=`${Math.ceil((T-t)/1000)} seconds left`;hurry(T-t);
+   if(t>next&&t<T-900){const f=[0,1,2,3].filter(k=>!hole[k]);if(f.length){const q=Math.random();up(pick(f),q<.13?'gold':q<.33?'spike':'mole',t)}next=t+Math.max(330,1050-t/T*720)*rnd(.7,1.25)}},(p,t,hit)=>{const b=bt[p.i]||(bt[p.i]={});hole.forEach((m,k)=>{if(m&&b['s'+k]!=m.id){b['s'+k]=m.id;if(Math.random()<(m.type=='spike'?(1-sk(p))*.22:.4+.45*sk(p)))b[k]={id:m.id,t:t+Math.max(330,1080-520*sk(p)+gauss()*260)}}if(b[k]&&t>b[k].t){const ok=m&&m.id==b[k].id;b[k]=null;if(ok||Math.random()<.25)hit(CK[k])}})});
+ allLamps(0);music();const m=Math.max(...Object.values(v));act().forEach(p=>{note(p.i,v[p.i]+' points',v[p.i]==m?'good':'');if(v[p.i]==m){mood(p.i,'happy');cheer(p.i)}});[0,1,2,3].forEach(down);ov(plate('Time is up!','big'));S.ok();S.clap();await sleep(2600);return v}},
+
+safe:{name:"Treasure Room",short:"How greedy are you?",goal:"The gold keeps growing. Get out before the alarm!",keys:[["r", "Take the gold and escape"]],
+async play(){const v=zero();music('kupp');const sc=scene('safe');for(let r=1;r<=5;r++){clean();const T=2200+Math.min(13500,-Math.log(1-Math.random())*5200),val=t=>Math.round(10*(t/1000)**1.7)*5,inn=new Set(act().map(p=>p.i));allLamps(1);sc.alarm(0);sc.coins(0);
+  ov(top_(`Heist ${r} of 5`)+`<div class="plate huge gld" id="gv">0</div>`+plate('Press red to escape','sm'));let c=0;
+  await phase(T,(i,b,t,done)=>{if(b!='r'||!inn.has(i)||t<500)return;inn.delete(i);const x=val(t);v[i]+=x;stat(i,'gold',x);lamp(i,0);note(i,'+'+x,'good');mood(i,'happy');S.coin();burst(...W.px(i,'body'),14,{up:1,c:['#ffd323','#f0a90e'],k:'c'});if(!inn.size)done()},
+   t=>{$('#gv').textContent=val(t);if(t/60>c&&c<255){c++;sc.coins(c);if(c%8==0)tone(700+c*4,.03,'triangle',.06)}},once(p=>[Math.max(1200,3000+3800*Math.random()+gauss()*2200*(1.2-sk(p))),'r']));
+  if(inn.size){sc.alarm(1);S.siren();shake();inn.forEach(i=>{note(i,'Caught! 0','bad');mood(i,'sad');stat(i,'caught')});pat(blink([...inn],90));ov(top_(`Heist ${r} of 5`)+plate('ALARM!','huge hotp pop')+plate(inn.size==1?`${esc(nm(P[[...inn][0]]))} got caught`:`${inn.size} got caught`))}
+  else ov(top_(`Heist ${r} of 5`)+plate('Everyone got away!','big')+plate(`The alarm would have gone off after ${(T/1000).toFixed(1)} s`));
+  await sleep(2700);allLamps(0)}
+ sc.alarm(0);act().forEach(p=>note(p.i,v[p.i]+' gold','good'));ov(plate('This is how much gold you got','big'));await sleep(2300);return v}},
+
+mix:{name:"Colour Chaos",short:"Don't trust your eyes",goal:"Read the rule, then press the right colour fast!",keys:[["bogy", "Press the right colour"]],
+async play(){const v=zero();music('virrvarr');scene('mix');for(let r=1;r<=10;r++){clean();allLamps(0);const word=pick(CK),ink=pick(CK.filter(c=>c!=word)),rule=r>5&&Math.random()<.35?2:Math.random()*2|0,ms=3600-r*150;
+  const h=top_(`${r} of 10`)+plate(['Press the COLOUR you see','Press the WORD you read','Press a colour that is NOT there'][rule],'rule r'+rule),good=k=>rule==2?k!=word&&k!=ink:k==(rule?word:ink);ov(h+'<div class="word"></div>'+bar);S.count();await sleep(Math.max(750,1200-r*45));
+  ov(h+`<div class="word pop" style="color:${ink=='b'?'#5a9cff':`var(--${ink})`}">${COL[word]}</div>`+bar);
+  const got=await answers(ms,4,once(p=>[Math.max(420,2050-900*sk(p)-r*60+gauss()*380),(x=>pick(CK.filter(c=>good(c)==x)))(Math.random()<.62+.36*sk(p))])),ok=byTime(Object.entries(got).filter(([,a])=>good(CK[a.k])).map(([i,a])=>[+i,a.t]));
+  act().forEach(p=>{const a=got[p.i],k=ok.findIndex(x=>x[0]==p.i);if(k>=0){const pl=ok.filter(x=>x[1]<ok[k][1]).length,g=act().length-pl;v[p.i]+=g;note(p.i,'+'+g,'good');mood(p.i,'happy');if(!pl)cheer(p.i,14)}else if(a){v[p.i]--;note(p.i,'Wrong! −1','bad');mood(p.i,'sad')}else note(p.i,'Too slow','bad')});
+  ok.length?S.ok():S.bad();ov(h+`<div class="word res">${CK.filter(good).map(c=>chip(c,COL[c])).join(' ')}</div>`);await sleep(1350)}return v}},
+
+memo:{name:"Colour Memory",short:"Remember the order",goal:"Watch the colours, then repeat them!",keys:[["bogy", "Press them in the same order"]],
+async play(){const v=zero(),life={},TN={b:330,o:415,g:494,y:659};let len=3,alive=act().map(p=>p.i);alive.forEach(i=>life[i]=2);const sc=scene('memo');sc.btn();sc.red(0);
+ const side=(a,b='')=>ov(`<div class="side">${plate(a,'big')}${b?plate(b,'sm'):''}</div>`);
+ for(let round=1;alive.length>1&&round<=9;round++){clean();allLamps(0);alive.forEach(i=>note(i,life[i]==2?'♥ ♥':'♥'));
+  const seq=[];while(seq.length<len){const c=pick(CK);if(seq.length>1&&seq.at(-1)==c&&seq.at(-2)==c)continue;seq.push(c)}
+  side('Watch closely …',`${len} colours`);await sleep(1300);const on=Math.max(260,560-len*30);
+  for(const c of seq){sc.btn(c,1);tone(TN[c],on/1000,'triangle',.3);await sleep(on);sc.btn();await sleep(150)}
+  side('Your turn!',`Press ${len} colours`);$('#board').dataset.seq=seq.join('');sc.red(1);const k={},st={};let first=0,T=len*1500+4500;alive.forEach(i=>{k[i]=0;note(i,'○'.repeat(len))});const left=()=>alive.filter(i=>!st[i]);
+  const miss=(i,w)=>{st[i]='fel';life[i]--;mood(i,'sad');note(i,life[i]?w+' 1 life left':w+' Out!','bad')};
+  await phase(T,(i,b,t,done)=>{if(b=='r'||!alive.includes(i)||st[i])return;if(b==seq[k[i]]){k[i]++;tone(TN[b],.15,'triangle',.18);note(i,'●'.repeat(k[i])+'○'.repeat(len-k[i]));if(k[i]==len){st[i]='ok';lamp(i,1);v[i]+=first?1:2;note(i,first?'Done!':'First!','good');first=1;mood(i,'happy');cheer(i,16)}}else{miss(i,'Wrong!');S.bad()}if(!left().length)done()},
+   null,(()=>{const n={};return(p,t,hit)=>{if(!alive.includes(p.i)||st[p.i])return;n[p.i]=n[p.i]||rnd(500,900);if(t<n[p.i])return;n[p.i]=t+(680-300*sk(p))*rnd(.7,1.3);const c=seq[k[p.i]];hit(Math.random()<(1.08-sk(p))*.035*len?pick(CK.filter(x=>x!=c)):c)}})());
+  left().forEach(i=>miss(i,'Too slow!'));sc.red(0);alive.every(i=>st[i]=='ok')?S.ok():S.bad();ov(`<div class="side">${plate('The answer was','sm')}<div class="sq">${seq.map(c=>chip(c,COL[c][0]+COL[c].slice(1).toLowerCase())).join('')}</div></div>`);
+  alive.forEach(i=>{v[i]+=100});alive=alive.filter(i=>life[i]);len++;await sleep(2700);allLamps(0)}
+ alive.forEach(i=>v[i]+=1e4+life[i]*50);return v}},
+
+clock:{name:"Inner Clock",short:"Feel the time",goal:"Count the seconds in your head!",keys:[["r", "Press when the time is right"]],
+async play(){const v=zero();let old=0;for(let r=1;r<=3;r++){clean();allLamps(0);let goal;do goal=Math.round(rnd(5,11));while(goal==old);old=goal;const G0=goal*1000,tp=top_(`Round ${r} of 3`);
+  const sc=scene('clock',`<div class="side">${plate('Press after exactly','sm')}${plate(goal,'huge')}${plate('seconds','big')}</div>${tp}`,{goal,fresh:1});say(`Press after ${goal} seconds`);await sleep(3000);
+  const got={};allLamps(1);S.go();let tk=400,gone=false;
+  await phase(G0+5000,(i,b,t,done)=>{if(b!='r'||i in got||t<500)return;got[i]=Math.round(t);lamp(i,0);note(i,'Stop!');S.pop();if(Object.keys(got).length==act().length)done()},
+   t=>{if(t<2600)sc.hand(t*.03*Math.PI/180);if(t>2000&&!gone){gone=true;sc.curtain(1);S.whoosh()}if(t>tk){S.tick();tk=t+rnd(330,1500)}},once(p=>[Math.max(2500,G0+gauss()*(3300-2700*sk(p))),'r']));
+  allLamps(0);const d=act().map(p=>[p.i,p.i in got?Math.abs(got[p.i]-G0):5000]).sort((a,b)=>a[1]-b[1]);
+  d.forEach(([i,x])=>{v[i]-=x;if(i in got)P[i].st.clk=Math.min(P[i].st.clk??9e9,x);note(i,i in got?(got[i]/1000).toFixed(2)+' s':'Forgot!',x==d[0][1]?'good':'')});mood(d[0][0],'happy');cheer(d[0][0]);S.ok();
+  const W=Math.max(1500,...d.filter(([i])=>i in got).map(x=>x[1]));
+  $('.ov').innerHTML=tp+plate(`${esc(nm(P[d[0][0]]))} was closest: ${(d[0][1]/1000).toFixed(2)} s off`)+`<div class="tl2"><s></s><em>${goal} s</em>${d.filter(([i])=>i in got).map(([i],k)=>`<div style="left:${50+(got[i]-G0)/W*44}%;top:${k%2?56:0}%">${face(P[i])}</div>`).join('')}</div>`;await sleep(4000)}return v}},
+
+quiz:{name:"Quiz Time",short:"Four answers",goal:"Answer fast for more points!",keys:[["bogy", "Press the colour of your answer"]],
+async play(){const v=zero(),str=zero(),qs=draw('q2',QUIZ,7);music('fraga');studio('quiz');for(let r=0;r<7;r++){clean();const q=qs[r],o=shuffle(q.slice(1)),ri=o.indexOf(q[1]),x=r==6?2:1;
+  card(top_(`Question ${r+1} of 7${x>1?'. Double points!':''}`)+`<div class="ask">${esc(q[0])}</div>${optsHtml(o.map(esc))}${bar}`);say(q[0]);
+  const got=await answers(16000,4,once(p=>[rnd(3200,9500-3500*sk(p)),CK[Math.random()<.3+.55*sk(p)?ri:pick([0,1,2,3].filter(k=>k!=ri))]]));await sleep(400);reveal(got);tone(200,.5,'triangle',.2,0,400);await sleep(900);document.querySelectorAll('.opts .btn').forEach((e,k)=>e.classList.add(k==ri?'win':'dim'));let any=false;
+  act().forEach(p=>{const a=got[p.i];if(a&&a.k==ri){str[p.i]++;const g=(500+Math.round(500*(1-a.t/16000))+Math.min(3,str[p.i]-1)*100)*x;v[p.i]+=g;any=true;stat(p.i,'right');note(p.i,'+'+g+(str[p.i]>1?` (${str[p.i]} in a row)`:''),'good');mood(p.i,'happy');cheer(p.i,14)}else{str[p.i]=0;note(p.i,a?'Wrong!':'No answer','bad');mood(p.i,'sad')}});
+  any?S.ok():S.bad();pat(blink(act().filter(p=>got[p.i]?.k==ri).map(p=>p.i)));await sleep(2800);allLamps(0)}return v}},
+
+vote:{name:"Who Is It?",short:"Vote like the others",min:3,goal:"Vote like most of the others to get a point!",keys:[["bogy", "Press the colour of a player"]],
+async play(){const v=zero(),a=act(),qs=draw('v',VOTE,5);music('skvaller');studio('vote');for(let r=0;r<5;r++){clean();
+  card(top_(`${r+1} of 5`)+`<div class="ask">Who ${esc(qs[r])}?</div>${optsHtml(a.map(p=>face(p)+esc(nm(p))))}${bar}`);say('Who '+qs[r]+'?');
+  const got=await answers(15000,a.length,once(()=>[rnd(1500,5000),pick(CK.slice(0,a.length))]));await sleep(500);reveal(got);const c=a.map((_,k)=>Object.values(got).filter(x=>x.k==k).length),m=Math.max(...c);tone(200,.5,'triangle',.2,0,400);await sleep(900);
+  document.querySelectorAll('.opts .btn').forEach((e,k)=>e.classList.add(c[k]==m&&m>1?'win':'dim'));
+  a.forEach((p,k)=>{const g=got[p.i];if(c[k]==m&&m>1){mood(p.i,'happy');stat(p.i,'fame');cheer(p.i,30)}if(g&&m>1&&c[g.k]==m){v[p.i]++;note(p.i,'+1','good')}else note(p.i,g?'Nobody agrees':'No vote','bad')});
+  pat(blink(a.filter((_,k)=>m>1&&c[k]==m).map(p=>p.i)));m>1?S.ok():S.bad();await sleep(3300);allLamps(0)}return v}}
+};
+
+/* ---------- Matchen ---------- */
+const BEST=['egg','bridge','log','chute','bomb'],LEN=[[3,'3 games'],[5,'5 games'],[8,'8 games, all 18 kinds',1]];let li=store.get('len9',1);
+const PTS={2:[300,100],3:[300,200,100],4:[300,200,100,50]};
+let nb0=store.get('bots',1);
+/* Fyll lediga platser med valt antal datorspelare. Människor har alltid företräde. */
+function setBots(){P.forEach(p=>{if(p.bot)p.on=p.bot=false});if(!hum().length)return;let n=nb0;for(const p of P)if(!p.on&&n){n--;p.on=p.bot=true;p.name='';freeCh(p)}}
+async function lobby(){inLobby=true;P.forEach(p=>{p.ready=false;p.join=false});studio();clean();$('#curt').classList.remove('shut');music('meny');$('#bPause').hidden=true;let cd=0,shown='';
+ const render=()=>{pods();setLamps(P.map(p=>p.on&&!p.bot&&p.ready));const h=hum(),need=h.filter(p=>!p.ready).length,ok=act().length>1;cd=0;shown='';
+  card(`<h2 class="big">${!h.length?'Who is playing?':!ok?'Who do you want to play against?':need?'Press RED when you are ready':'Let us go!'}</h2><p class="sub">${!h.length?'Press your red button to join.':!ok?'Press green to add a computer player, or wait for a friend.':need?`Waiting for ${need} ${need==1?'player':'players'}`:'Starting soon …'}</p>
+  <div class="row sub">${chip('r','Red')} join, ready ${chip('b','Blue')} change character ${chip('y','Yellow')} leave</div><div class="row sub">${chip('o','Orange')} ${LEN[li][1]} ${chip('g','Green')} computer players: ${h.length?P.filter(p=>p.bot).length:nb0}</div>
+  <div class="row lo"><p class="help">${hid.dev?'Buzz controllers connected.':'Keyboard rows: 1–5, Q–T, A–G, Z⁠–⁠B (red, blue, orange, green, yellow).'} Click a name to change it.</p><button id="lvl" class="alt">Computer level: ${LVL[lv][0]}</button></div>`);
+  $('#lvl').onclick=()=>{lv=(lv+1)%3;store.set('lv',lv);S.pop();render()}};
+ setBots();render();let had=hid.dev;
+ await phase(Infinity,(i,b)=>{const p=P[i];if(b=='r'){if(!p.on||p.bot){p.on=true;p.bot=false;p.ready=false;setBots();freeCh(p);S.seat(i);render();cheer(i,30);mood(i,'happy');setTimeout(()=>inLobby&&mood(i),900);return}p.ready=!p.ready;S.seat(i)}
+  else if(!p.on||p.bot)return;else if(b=='b'){do p.ch=(p.ch+1)%NAMES.length;while(P.some(q=>q!==p&&q.on&&q.ch==p.ch));S.pop()}else if(b=='o'){li=(li+1)%3;store.set('len9',li);S.pop()}
+  else if(b=='g'){const free=4-hum().length;nb0=free?(Math.min(nb0,free)+1)%(free+1):0;store.set('bots',nb0);setBots();S.pop()}else if(b=='y'){p.on=p.ready=false;setBots();S.bad()}render()},
+  (t,done)=>{if(had!=hid.dev){had=hid.dev;render()}const h=hum(),rd=h.filter(p=>p.ready).length;if(act().length<2||!rd)return;const all=rd==h.length;
+   /* En kontroll som ligger oanvänd får aldrig stoppa de andra */
+   if(!all&&(rd<h.length/2||act().length-(h.length-rd)<2))return;if(!cd)cd=t+(all?3200:12200);const n=Math.ceil((cd-t)/1000);if(t>cd)return done();if(n!=shown){shown=n;if(n<4)S.count();if(all||n<11)$('#board h2').textContent=`Starting in ${n}`}});
+ P.forEach(p=>{if(p.on&&!p.bot&&!p.ready)p.on=false});document.activeElement?.blur();inLobby=false;$('#bPause').hidden=false}
+/* Mellan spelen: nya spelare hoppar in, och den som inte rör sin kontroll får vila */
+function roster(){P.forEach(p=>{if(p.join){if(!p.on){p.score=Math.min(...act().map(q=>q.score));p.on=true}p.bot=false;freeCh(p)}p.join=false})}
+function restIdle(){for(const p of hum()){if(!p.seen&&hum().length>1&&act().length>2){p.on=false;toast(`${nm(p)} is resting. Press red on that controller to join again.`)}p.seen=false}}
+/* Hur ofta varje spel har valts. De äldre börjar på 1 så att de nyaste erbjuds först. */
+const plays=store.get('plays9',{});
+async function choose(cnt,r,n){roster();studio();pods();clean();music('meny');const min=Math.min(...act().map(p=>p.score)),who=pick(act().filter(p=>p.score==min));
+ const o=shuffle((LEN[li][2]?Object.keys(G):BEST).filter(k=>hum().length>=(G[k].min||0))).sort((a,b)=>(cnt[a]||0)-(cnt[b]||0)||(plays[a]||0)-(plays[b]||0)).slice(0,4);
+ card(top_(`Game ${r+1} of ${n}${r==n-1&&n>1?'. Double points!':''}`)+`<h2 class="mid">${esc(nm(who))} picks the next game</h2>${optsHtml(o.map(k=>`${icon(k)}<span><b>${G[k].name}</b><small>${G[k].short}</small></span>`))}${bar}`);
+ $('#board').dataset.opts=o;note(who.i,'Pick!','good');pat(blink([who.i],220));say(nm(who)+' picks the next game');
+ const k=await phase(15000,(i,b,t,done)=>{const x=CK.indexOf(b);if(i==who.i&&x>=0)done(x)},t=>setBar(t/15000),once(()=>[rnd(1300,2400),pick(CK)]))??(Math.random()*4|0);
+ document.querySelectorAll('.opts .btn').forEach((e,x)=>e.classList.add(x==k?'win':'dim'));S.ok();allLamps(0);await sleep(800);cnt[o[k]]=(cnt[o[k]]||0)+1;plays[o[k]]=(plays[o[k]]||0)+1;store.set('plays9',plays);return o[k]}
+let taught={};
+async function count(){for(const n of[3,2,1]){W.camTo('std');how('');const o=$('#cnt');o.innerHTML=`<div class="plate huge gld pop cnt">${n}</div>`;S.count();await sleep(650)}$('#cnt').innerHTML='<div class="plate huge pop go">GO!</div>';S.go();P.forEach(p=>p.seen=false);setTimeout(()=>$('#cnt').innerHTML='',700)}
+/* Ett huvudspel visas först av figurerna själva, sedan får alla prova utan poäng. Nästa gång räcker en påminnelse. */
+async function intro(id){clean();music();const g=G[id],me=hum().map(p=>p.i).join();document.body.dataset.game=id;
+ if(BEST.includes(id)&&taught[id]!==me){try{
+   await shut();mode='demo';document.body.className='demo';capT='';const base=`<div class="ttl"><b>${g.name}</b><span class="cp"></span></div>`,runs=new Set(phases);
+   how(base+'<small class="sk">'+key('r')+' Skip</small>',id=='bomb'?'low':'');say('');
+   await new Promise((res,rej)=>{const my=token;let end=0;skip={t0:performance.now(),go(){if(end)return;end=1;for(const p of[...phases])if(!runs.has(p)){phases.delete(p)}res()}};g.play().then(()=>{if(!end){end=1;res()}},e=>{if(!end){end=1;rej(e)}})});
+   skip=null;cur=null;setLamps([0,0,0,0]);held=[{},{},{},{}];clean();if(window.speechSynthesis)speechSynthesis.cancel();
+   mode='try';document.body.className='trying';tried=new Set();tryEnd=0;P.forEach(p=>p.seen=false);await shut();
+   how(`<div class="ttl"><b>Now you try!</b><span class="cp">${g.keys.map(k=>`<span class="ks">${key(k[0])}${k[2]||k[1]}</span>`).join(' &nbsp; ')}</span></div><small class="sk">Practice. No points yet.</small>`,id=='bomb'?'low':'');say('Now you try!');
+   await g.play();taught[id]=me}finally{mode='';document.body.className='';skip=null;how('');held=[{},{},{},{}]}
+  clean();allLamps(0);music();await shut();studio();board(`<div class="ov">${plate(g.goal,'big')}</div>`);say(g.goal);await sleep(1900);await count();return}
+ await shut();studio();const ok=new Set();card(`<div class="introgrid"><img class="ib" alt="" src="${ICON[id]}"><div><h2 class="big">${g.name}</h2><p class="goal">${g.goal}</p>${g.keys.map(k=>`<p class="kl"><span class="ks">${key(k[0])}</span>${k[1]}</p>`).join('')}</div></div><p class="sub">Press ${chip('r','RED')} when you are ready</p>`);
+ say(g.name+'. '+g.goal);let lim=1e9;const sb=$('#board .sub');
+ await phase(45000,(i,b,t,done)=>{if(b!='r'||ok.has(i))return;ok.add(i);lamp(i,1);note(i,'Ready!');S.seat(i);const hs=hum(),n=hs.filter(p=>ok.has(p.i)).length;if(ok.size==act().length)done();else if(n&&n>=hs.length/2&&lim>1e8)lim=t+(n==hs.length?1500:8000)},(t,done)=>{if(t>lim)done();else if(lim-t<7000)sb.textContent=`Starting in ${Math.ceil((lim-t)/1000)}`},once(()=>[rnd(500,1500),'r']));
+ if(window.speechSynthesis)speechSynthesis.cancel();music();await sleep(300);allLamps(0);clean();board('');await count()}
+async function results(id,v,mult,lastR){music();clean();allLamps(0);await shut();studio();const a=act(),pts=PTS[a.length];
+ const rows=a.map(p=>{const rank=a.filter(q=>v[q.i]>v[p.i]).length,g=pts[rank]*mult,old=p.score;p.score+=g;return{p,g,rank,old}}).sort((x,y)=>y.p.score-x.p.score),w=rows.filter(r=>!r.rank);
+ w.forEach(r=>mood(r.p.i,'happy'));pat(blink(w.map(r=>r.p.i)));S.fan();S.clap();
+ board(`<div class="ov">${top_(G[id].name.replace('?','')+(mult>1?'. Double points':''))}${plate(w.length>2?'It is a tie!':esc(w.map(r=>nm(r.p)).join(' and '))+(w.length>1?' win!':' wins!'),'big')}</div>`,'res3');
+ const mx=Math.max(...rows.map(r=>r.p.score),1),H=k=>P.map(p=>{const r=rows.find(r=>r.p==p);return r?r[k]/mx*1.5:0});rows.forEach(r=>r.now=r.p.score);W.lift(H('old'));rows.forEach(r=>{r.p.el.querySelector('.score').textContent=r.old;note(r.p.i,'+'+r.g,r.rank?'':'good')});
+ w.forEach(r=>cheer(r.p.i,40));await sleep(1000);W.lift(H('now'));tone(220,.9,'triangle',.2,0,700);await phase(1100,null,t=>rows.forEach(r=>r.p.el.querySelector('.score').textContent=Math.round(r.old+r.g*Math.min(1,t/1000))));pods();
+ if(!lastR)$('.ov').insertAdjacentHTML('beforeend',plate('Press red to continue','sm foot'));await phase(8000,(i,b,t,done)=>b=='r'&&done());restIdle();W.lift(null);allLamps(0)}
+function awards(){const out=[],add=(k,low,f)=>{const a=act().filter(p=>p.st[k]!=null);if(!a.length)return;const b=a.sort((x,y)=>low?x.st[k]-y.st[k]:y.st[k]-x.st[k])[0];out.push([b,f(b.st[k])])};
+ add('best',1,x=>`Fastest finger, ${x} ms`);add('clk',1,x=>`Human clock, ${(x/1000).toFixed(2)} s off`);add('right',0,x=>`The genius, ${x} right answers`);add('gold',0,x=>`Master thief, ${x} gold`);add('boom',0,x=>`Boom magnet, ${x} ${x>1?'explosions':'explosion'}`);add('tower',0,x=>`Crane driver, ${x} floors`);add('tile',0,x=>`The doubler, built a ${x}`);add('apple',0,x=>`Apple thief, ate ${x} points`);add('mine',0,x=>`Mine magnet, ${x} ${x>1?'mines':'mine'}`);add('eggs',0,x=>`Egg thief, ${x} ${x>1?'eggs':'egg'}`);add('low',1,x=>`Daredevil, opened at ${x} m`);add('flat',0,x=>`The pancake, splat ${x} ${x>1?'times':'time'}`);add('splash',0,x=>`Crocodile snack, hit ${x} ${x>1?'times':'time'}`);add('sunk',0,x=>`Bridge breaker, sank ${x}`);add('early',0,x=>`Too eager, ${x} false ${x>1?'starts':'start'}`);add('caught',0,x=>`Greediest, caught ${x} ${x>1?'times':'time'}`);add('ouch',0,x=>`Hedgehog hugger, ${x} ${x>1?'stings':'sting'}`);add('scare',0,x=>`Afraid of the dark, ${x} ${x>1?'scares':'scare'}`);add('fame',0,()=>'Talk of the group');
+ const seen={};return out.sort((x,y)=>(seen[x[0].i]=(seen[x[0].i]||0))-(seen[y[0].i]||0)).filter(([p])=>(seen[p.i]=(seen[p.i]||0)+1)<3).slice(0,4)}
+async function finale(){clean();music();await shut();studio('final');const m=Math.max(...act().map(p=>p.score)),w=act().filter(p=>p.score==m),aw=awards();
+ if(aw.length){card('<h2 class="mid">Awards of the night</h2><div class="aw"></div>');for(const[p,t]of aw){$('.aw').insertAdjacentHTML('beforeend',`<div class="pop">${face(p)}<span><b>${esc(nm(p))}</b><small>${t}</small></span></div>`);pat(blink([p.i],100));S.coin();cheer(p.i,14);await sleep(1500)}await sleep(1300)}
+ clean();W.camTo('std');board(`<div class="ov">${plate('And the winner is …','big')}</div>`);pat(chase);for(let i=0;i<16;i++){tone(180+i*18,.1,'triangle',.25);hiss(.06,.05,0,1500);await sleep(170)}
+ pat(blink(w.map(p=>p.i),130));act().forEach(p=>mood(p.i,w.includes(p)?'happy':'sad'));S.fan();S.clap();confetti();const t=w.map(nm).join(' and ');say(t+(w.length>1?' win':' wins')+' the game! Congratulations!');
+ W.win(w.map(p=>p.i));w.forEach(p=>note(p.i));board(`<div class="ov"">${plate(esc(t)+(w.length>1?' win!':' wins!'),'big gld')}${plate('Press red to play again','sm foot')}</div>`,'fin');
+ await sleep(1200);music('seger');await sleep(1800);await phase(120000,(i,b,t,done)=>b=='r'&&done());allLamps(0)}
+async function main(){for(;;){token={dead:false};phases.clear();cur=null;try{await lobby();taught={};miss={};P.forEach(p=>{p.score=0;p.st={}});pods();const n=LEN[li][0],cnt={};
+  for(let r=0;r<n;r++){const id=await choose(cnt,r,n);await intro(id);document.body.dataset.game=id;const v=await G[id].play();document.body.dataset.game='';await results(id,v,r==n-1?2:1,r==n-1)}
+  await finale()}catch(e){document.body.dataset.game='';mode='';skip=null;how('');$('#cnt').innerHTML='';if(!e||!e.dead){console.error(e);await new Promise(r=>setTimeout(r,500))}}}}
+
+/* ---------- Startsida ---------- */
+const EMBED='This is a preview, and it is not allowed to use USB. Download the file and open it directly in Chrome or Edge.';
+const blocked=()=>{const f=document.permissionsPolicy||document.featurePolicy;return !!navigator.hid&&(window.top!==window||!!f&&f.features().includes('hid')&&!f.allowsFeature('hid'))};
+function titleMsg(t){const m=$('#msg');if(t)m.textContent=t;else if(blocked())m.textContent=EMBED;else if(!navigator.hid)m.textContent='This browser cannot talk to the controllers. Open the file in Chrome or Edge on a computer. The keyboard still works.';
+ else if(hid.dev){m.textContent='The controllers are connected.';$('#go').textContent='Start'}else m.textContent='Plug in the USB cable, click the button and pick Buzz in the list.'}
+async function connect(){if(hid.dev)return true;if(!navigator.hid){titleMsg();return false}
+ try{const r=await hid.ask(connect.all);if(r)return true;connect.all=true;
+  titleMsg(r===false?'The controllers were found but could not be opened. Close other programs that use them. Linux needs read access to /dev/hidraw.':'No controller was picked. Was Buzz not in the list? Click again to show all USB devices.')}catch(e){titleMsg(e.name=='SecurityError'||e.name=='NotAllowedError'?(window.top!==window?EMBED:'The browser blocked USB access ('+e.message+'). Open the file directly in Chrome or Edge and try again.'):'Could not connect: '+e.message)}return false}
+function begin(){if(token||!ready3d)return;ac=new(window.AudioContext||webkitAudioContext)();$('#title').hidden=true;$('#app').hidden=false;$('#bHid').hidden=!!hid.dev||!navigator.hid;buildPods();wake();last=performance.now();S.fan();main()}
+let wl;async function wake(){try{wl=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true);else if(token)wake()});
+$('#go').onclick=async()=>{if(await connect())begin()};$('#kb').onclick=begin;
+$('#bHid').onclick=async e=>{e.target.blur();if(!await connect())$('#bHid').textContent=connect.all?'Try again (show all)':'Connect controllers'};
+const lab=()=>{$('#bSnd').textContent='Sound: '+(sound?'on':'off');$('#bMus').textContent='Music: '+(musicOn?'on':'off');if(!$('#bVoice'))return;$('#bVoice').textContent='Voice: '+(voice?vShort(myVoice()):'off')};lab();
+$('#bSnd').onclick=e=>{store.set('snd',sound=!sound);lab();if(!sound)say('');e.target.blur()};$('#bMus').onclick=e=>{store.set('music',musicOn=!musicOn);lab();e.target.blur()};/* Klick byter röst, sista steget stänger av */
+$('#bVoice').onclick=e=>{const l=voices(),k=l.indexOf(myVoice());if(!voice){voice=true;vName=l[0]?.name||''}else if(k<l.length-1)vName=l[k+1].name;else voice=false;store.set('voice',voice);store.set('vname',vName);lab();say(voice?'Hi! Do you like this voice?':'');e.target.blur()};
+$('#bFull').onclick=e=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});e.target.blur()};
+$('#bPause').onclick=e=>{setPause(true);e.target.blur()};$('#resume').onclick=()=>setPause(false);$('#quit').onclick=()=>{setPause(false);token.dead=true;document.body.dataset.game=''};
+let mvT;addEventListener('mousemove',()=>{document.body.classList.add('mv');clearTimeout(mvT);mvT=setTimeout(()=>document.body.classList.remove('mv'),2500)});
+start3d().then(()=>hid.auto()).finally(()=>titleMsg());
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+// Mäter att rätt låt spelas och att den hörs.
+const {chromium,SPEL,SHOTS,ARK}=require('./miljo');(async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const p=await b.newPage();const e=[];p.on('pageerror',x=>e.push(x.message));await p.goto(SPEL);await p.waitForTimeout(800);await p.click('#kb');await p.waitForTimeout(800);
+console.log(await p.evaluate(async()=>{const an=ac.createAnalyser();an.fftSize=32768;const o=[],w=ms=>new Promise(r=>setTimeout(r,ms));if(!mBus)music('meny');mBus.connect(an);const lv=()=>{const a=new Float32Array(32768);an.getFloatTimeDomainData(a);return +Math.sqrt(a.reduce((s,x)=>s+x*x,0)/a.length).toFixed(4)};
+for(const k of['meny','klura','smyg','bro','flod','bomb','seger','skutt','']){music(k);await w(2600);o.push([k,mg&&mg.k,mg&&mg.fil||'kod',lv(),ac.state])}return o.map(x=>x.join(' ')).join('\n')}),e);await b.close()})()

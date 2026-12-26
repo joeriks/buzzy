@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.woff2 binary
+*.mp3 binary
+knapptokig.html -diff linguist-generated
+src/figs.js -diff linguist-generated
+src/bilder.js -diff linguist-generated
