@@ -9,7 +9,7 @@ Ladda ner [`knapptokig.html`](knapptokig.html) och öppna filen i Chrome eller E
 - **Connect Buzz controllers** ansluter kontrollerna. Webbläsaren frågar vilken enhet som ska användas.
 - **Play with keyboard** startar utan kontroller.
 
-En vanlig match består av Egg Heist, Bridge Battle, Log Ride, Sky Drop och Hot Bomb. Valet "8 games, all 18 kinds" tar med alla spel.
+I en vanlig match väljer den som ligger sist mellan fyra spel, hämtade från favoriterna (Egg Heist, Bridge Battle, Log Ride, Sky Drop och Hot Bomb) och sex andra. Valet "8 games, all kinds" tar med alla 18.
 
 Om Windows visar kontrollerna som "Standard USB HUB" med kod 31 har enheten fått fel drivrutin. Byt till "USB-indataenhet" i Enhetshanteraren.
 
@@ -24,12 +24,13 @@ Kommandot läser `src/` och `musik/` och skriver `knapptokig.html`. Det kräver 
 | Plats | Innehåll |
 | --- | --- |
 | `src/index.html` | Sidan, matchen och de flesta minispelen |
-| `src/games.js` | De fem spelen i en vanlig match |
+| `src/games.js` | De fem favoritspelen |
 | `src/core.js` | Musikspelare, demo, provrunda och påminnelser |
-| `src/world.js` | All grafik, ritad på canvas |
+| `src/juice.js` | Ljudeffekter, figurernas läten, slowmotion och reaktioner |
+| `src/world.js` | All grafik, ritad på canvas, även rubrikerna |
 | `src/music.js` | Musiken, skriven som kod |
 | `src/data.js` | Frågor och andra texter |
-| `src/figs.js`, `src/bilder.js` | Genererade bilder, ändra inte för hand |
+| `src/figs.js`, `src/bilder.js`, `src/miniatyrer.js` | Genererade bilder, ändra inte för hand |
 | `bilder/` | Originalbilderna |
 | `verktyg/` | Skript som gör om originalbilderna |
 
@@ -42,7 +43,12 @@ python3 verktyg/bilder.py    # föremål och bakgrunder, skriver src/bilder.js
 python3 build.py
 ```
 
-Bakgrunderna i `bilder/ej-inbyggda/` används inte i spelet än. De behöver flyttas till `bilder/` och kopplas till sina scener i `src/world.js`.
+Bilderna i spelvalet är fotograferade ur själva spelet. Gör om dem när en scen har ändrats, och bygg sedan en gång till:
+
+```
+node verktyg/miniatyrer.js             # alla, eller till exempel egg,bridge
+python3 build.py
+```
 
 ### Egen musik
 
@@ -57,7 +63,7 @@ npm run build
 npm test
 ```
 
-Testerna styr spelet i en webbläsare med simulerade Buzz-kontroller. Fler finns i `test/`, med användning överst i filerna. Skärmbilder hamnar i `test/shots/`.
+Testerna styr spelet i en webbläsare med simulerade Buzz-kontroller. Fler finns i `test/`, med användning överst i filerna: `hel.js` spelar hela matcher, `mangd.js` mäter speltider och `ljud.js` mäter ljudnivåer. Skärmbilder hamnar i `test/shots/`.
 
 ## Kontrollernas USB-protokoll
 
@@ -68,4 +74,4 @@ Vendor `054c`, product `0002` eller `1000`, via WebHID.
 
 ## Typsnitt
 
-Press Start 2P och Jersey 10, båda under SIL Open Font License. Licenserna ligger i `src/fonts/`.
+Jersey 10, under SIL Open Font License. Licensen ligger i `src/fonts/`.

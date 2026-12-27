@@ -1,0 +1,5 @@
+// Låter fyra datorspelare spela varje spel många gånger och mäter speltid och poäng.
+// node test/mangd.js egg,bridge 6 [antal spelare]
+const {chromium,SPEL}=require('./miljo');const [,,spel,N=4,A=4]=process.argv;(async()=>{const b=await chromium.launch();await Promise.all(spel.split(',').map(async id=>{const p=await b.newPage({viewport:{width:960,height:540}}),fel=[];p.on('pageerror',e=>fel.push(e.message+(e.stack||'').split('\n')[1]));
+ await p.addInitScript(()=>{const o=performance.now.bind(performance),t0=o();performance.now=()=>t0+(o()-t0)*7});await p.goto(SPEL);await p.waitForFunction('ready3d');
+ const r=await p.evaluate(async({id,N,A})=>{W.off=true;document.querySelector('#kb').click();const ut=[];lv=1;for(let n=0;n<N;n++){token={dead:false};phases.clear();cur=null;inLobby=false;P.forEach((q,i)=>{q.on=q.bot=i<A;q.ch=i;q.score=0;q.st={}});pods();const t=performance.now();const v=await G[id].play();ut.push([Math.round((performance.now()-t)/1000)+' s',Object.values(v).join('/')])}return ut.map(x=>x.join(' ')).join(' | ')},{id,N:+N,A:+A});console.log(id,r,fel.join())}));await b.close()})()

@@ -27,11 +27,11 @@ def main():
              for f in sorted((ROT / 'musik').iterdir()) if f.suffix.lower() in LJUD}
     delar = {
         'CSS': text('style.css'),
-        'PIX': b64(SRC / 'fonts/ps2.woff2'),
         'JERSEY': b64(SRC / 'fonts/j10.woff2'),
         'DATA': text('data.js'),
-        'FIGS': text('figs.js') + text('bilder.js'),
+        'FIGS': text('figs.js') + text('bilder.js') + text('miniatyrer.js'),
         'CORE': text('core.js'),
+        'JUICE': text('juice.js'),
         'G5': text('games.js'),
         'MUSIC': text('music.js') + '\nconst MUSIK=' + json.dumps(musik) + ';',
         'WORLD': text('world.js').replace('</script', '<\\/script'),
