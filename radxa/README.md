@@ -31,15 +31,20 @@ Den vanliga filen `button-bonkers.html` går som förut att öppna direkt i Chro
 
 Publiceringen lägger bara filer i hemkatalogen. Den befintliga kiosken (`~/kiosk/`, port 8000) lämnas orörd, och spelet startar inte av sig självt när Radxan slås på.
 
-## ZIP till spelmenyn
+## ZIP till spelmenyn Soffspel
 
-`.\publicera --zip` skriver `dist/button-bonkers.zip` med `index.html`, `omslag.png` och `game.json` i roten. Namn, spelarantal och andra fält ändras i `meny/game.json`, och bilden är `meny/omslag.png`. Fältnamnen är preliminära tills menyns format är bestämt.
+`.\publicera --zip` skriver `dist/button-bonkers-<version>.zip` efter menyns instruktion: `index.html`, `game.json` och omslaget i roten och resten i `assets/`. Kommandot stoppar om paketet bryter mot menyns gränser.
 
-Menyn behöver visa sidan över `http://127.0.0.1` och starta Chromium med `--autoplay-policy=no-user-gesture-required`, annars kan ljudet vara tyst tills någon klickar. Visas sidan med `~/radxa-buzz/web.py` används dess `/__buzz/buzz.js` för knappar och lampor. Spelet har ännu inget sätt att gå tillbaka till menyn.
+- **Höj `version` i `package.json`** före varje ny leverans. Titel, spelarantal och beskrivning står i `meny/game.json`.
+- Omslaget `meny/cover.webp` görs om med `node verktyg/omslag.js`.
+- Knappar och lampor går genom menyns `/__buzz/buzz.js`. `server.py` används inte.
+- Menyn avslutar spelet när någon håller rött i två sekunder. Därför smyger man med **grönt** i Egg Heist i paketet. På datorn är det fortfarande rött.
+- Grönt på startmenyn anropar `Buzz.home()`.
+- Startar menyn Chromium utan `--autoplay-policy=no-user-gesture-required` kan ljudet vara tyst tills någon klickar.
 
 ## Styrning från soffan
 
-- **Rött** på startmenyn startar, **gult** öppnar knapptestet.
+- **Rött** på startmenyn startar, **gult** öppnar knapptestet. I spelmenyn avslutar **grönt**.
 - **Håll blått och gult** på samma kontroll i en och en halv sekund för menyn. Där går det att fortsätta eller gå till startmenyn.
 
 ## Uppdatering och återställning
@@ -77,5 +82,5 @@ En ny version packas upp bredvid den gamla. Kontrollsummor och tjänst provas in
 | Hela matcher | `test/hel.js`, med simulerade spelare | Återstår |
 | Knappkartan och lampornas format | Samma som i det fysiska provet på Radxan 2026-12-27, men provet gjordes utan spelet | Återstår med spelet |
 | Bildfrekvens och ljud i TV:n | Inte testat | Återstår |
-| ZIP-paketet med `/__buzz/buzz.js` | `test/paket.js`, med en attrapp skriven efter specifikationen | Återstår |
+| ZIP-paketet: underkatalog, hel match med fyra spelare, omspel och avslut | `test/paket.js` i Chromium 120, med en efterliknad meny | Återstår |
 | `publicera.cmd --forhandsvisa` på Windows | Bygget och startmenyn fungerar | |

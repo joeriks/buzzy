@@ -22,7 +22,7 @@ const $=q=>document.querySelector(q),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 const shuffle=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const COL={b:'BLUE',o:'ORANGE',g:'GREEN',y:'YELLOW'},CK=['b','o','g','y'];
-const store={get(k,d){try{return JSON.parse(localStorage['kt_'+k])??d}catch{return d}},set(k,v){try{localStorage['kt_'+k]=JSON.stringify(v)}catch{}}};
+const store={p:window.KONSOL?'button-bonkers:':'kt_',get(k,d){try{return JSON.parse(localStorage[store.p+k])??d}catch{return d}},set(k,v){try{localStorage[store.p+k]=JSON.stringify(v)}catch{}}};
 
 /* ---------- Ljud ---------- */
 let ac,sound=store.get('snd',true),voice=store.get('voice',true);
@@ -75,7 +75,7 @@ const allLamps=on=>setLamps([0,1,2,3].map(i=>on&&P[i].on));
 function pat(f){pattern=f;pat0=performance.now()}
 const chase=t=>{const a=act(),k=a.length?a[(t/160|0)%a.length].i:(t/160|0)%4;return[0,1,2,3].map(i=>i==k)};
 const blink=(ids,ms=160)=>t=>[0,1,2,3].map(i=>ids.includes(i)&&(t/ms|0)%2==0);
-setInterval(()=>{hid.sent='';pushLamps()},3000);      // påminn kontrollerna om lampläget ifall ett kommando gick förlorat
+setInterval(()=>{if(window.Buzz)return;hid.sent='';pushLamps()},3000);      // påminn kontrollerna om lampläget ifall ett kommando gick förlorat
 
 /* ---------- Klocka, tryck och paus ---------- */
 let token=null,cur=null,paused=false,pausedAt=0,inLobby=false;
@@ -104,7 +104,7 @@ const menuBtn=()=>{$('#bPause').hidden=!token;$('#bPause').innerHTML=(konsol?'Ho
 function home(){goHome=inLobby=false;token=null;homeAt=performance.now();P.forEach(p=>{p.on=p.bot=p.ready=p.join=false;p.score=0});clean();allLamps(0);board('');how('');keyRow();menuBtn();$('#app').hidden=true;$('#title').hidden=false;$('#bHid').hidden=true;W.set('title');W.home();W.seatSet(P.map(()=>({show:false})));titleMsg()}
 const KEYS=[['Digit1','Digit2','Digit3','Digit4','Digit5'],['KeyQ','KeyW','KeyE','KeyR','KeyT'],['KeyA','KeyS','KeyD','KeyF','KeyG'],['KeyZ','KeyX','KeyC','KeyV','KeyB']];
 addEventListener('keydown',e=>{if(e.target.matches('input')){if(e.key=='Enter'||e.key=='Escape')e.target.blur();return}if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.code=='Escape')return $('#ktest')?testStang():token&&menu();if(e.code=='KeyP')return setPause(!paused);
+ if(e.code=='Escape')return kanHem()?0:$('#ktest')?testStang():token&&menu();if(e.code=='KeyP')return setPause(!paused);
  KEYS.forEach((r,i)=>{const k=r.indexOf(e.code);if(k>=0){e.preventDefault();input({player:i+1,button:FARG[KO[k]],pressed:true,keyboard:true});keyDown(i,k,true)}})});
 addEventListener('keyup',e=>KEYS.forEach((r,i)=>{const k=r.indexOf(e.code);if(k>=0){keyDown(i,k,false);input({player:i+1,button:FARG[KO[k]],pressed:false,keyboard:true})}}));addEventListener('blur',()=>held.forEach((h,i)=>{if(!P[i].bot)held[i]={}}));
 

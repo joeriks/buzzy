@@ -114,7 +114,7 @@ def main():
         sys.exit(__doc__)
     if val == '--zip':
         import paketera
-        return paketera.zippa(bygg())
+        return paketera.zippa()
     if val == '--forhandsvisa':
         return forhandsvisa()
     k = konf()

@@ -537,7 +537,7 @@ const $=q=>document.querySelector(q),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
 const shuffle=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const COL={b:'BLUE',o:'ORANGE',g:'GREEN',y:'YELLOW'},CK=['b','o','g','y'];
-const store={get(k,d){try{return JSON.parse(localStorage['kt_'+k])??d}catch{return d}},set(k,v){try{localStorage['kt_'+k]=JSON.stringify(v)}catch{}}};
+const store={p:window.KONSOL?'button-bonkers:':'kt_',get(k,d){try{return JSON.parse(localStorage[store.p+k])??d}catch{return d}},set(k,v){try{localStorage[store.p+k]=JSON.stringify(v)}catch{}}};
 
 /* ---------- Ljud ---------- */
 let ac,sound=store.get('snd',true),voice=store.get('voice',true);
@@ -590,7 +590,7 @@ const allLamps=on=>setLamps([0,1,2,3].map(i=>on&&P[i].on));
 function pat(f){pattern=f;pat0=performance.now()}
 const chase=t=>{const a=act(),k=a.length?a[(t/160|0)%a.length].i:(t/160|0)%4;return[0,1,2,3].map(i=>i==k)};
 const blink=(ids,ms=160)=>t=>[0,1,2,3].map(i=>ids.includes(i)&&(t/ms|0)%2==0);
-setInterval(()=>{hid.sent='';pushLamps()},3000);      // påminn kontrollerna om lampläget ifall ett kommando gick förlorat
+setInterval(()=>{if(window.Buzz)return;hid.sent='';pushLamps()},3000);      // påminn kontrollerna om lampläget ifall ett kommando gick förlorat
 
 /* ---------- Klocka, tryck och paus ---------- */
 let token=null,cur=null,paused=false,pausedAt=0,inLobby=false;
@@ -619,7 +619,7 @@ const menuBtn=()=>{$('#bPause').hidden=!token;$('#bPause').innerHTML=(konsol?'Ho
 function home(){goHome=inLobby=false;token=null;homeAt=performance.now();P.forEach(p=>{p.on=p.bot=p.ready=p.join=false;p.score=0});clean();allLamps(0);board('');how('');keyRow();menuBtn();$('#app').hidden=true;$('#title').hidden=false;$('#bHid').hidden=true;W.set('title');W.home();W.seatSet(P.map(()=>({show:false})));titleMsg()}
 const KEYS=[['Digit1','Digit2','Digit3','Digit4','Digit5'],['KeyQ','KeyW','KeyE','KeyR','KeyT'],['KeyA','KeyS','KeyD','KeyF','KeyG'],['KeyZ','KeyX','KeyC','KeyV','KeyB']];
 addEventListener('keydown',e=>{if(e.target.matches('input')){if(e.key=='Enter'||e.key=='Escape')e.target.blur();return}if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.code=='Escape')return $('#ktest')?testStang():token&&menu();if(e.code=='KeyP')return setPause(!paused);
+ if(e.code=='Escape')return kanHem()?0:$('#ktest')?testStang():token&&menu();if(e.code=='KeyP')return setPause(!paused);
  KEYS.forEach((r,i)=>{const k=r.indexOf(e.code);if(k>=0){e.preventDefault();input({player:i+1,button:FARG[KO[k]],pressed:true,keyboard:true});keyDown(i,k,true)}})});
 addEventListener('keyup',e=>KEYS.forEach((r,i)=>{const k=r.indexOf(e.code);if(k>=0){keyDown(i,k,false);input({player:i+1,button:FARG[KO[k]],pressed:false,keyboard:true})}}));addEventListener('blur',()=>held.forEach((h,i)=>{if(!P[i].bot)held[i]={}}));
 
@@ -768,10 +768,11 @@ const laugh=(i,all)=>act().forEach(p=>{if(p.i!=i&&Math.random()<(all?.8:.35))set
 /* ---------- Konsolläget ----------
    Spelet startas på Radxan med ?konsol i adressen, från radxa/server.py. Då kommer knapptrycken från den lokala
    tjänsten, startmenyn styrs med Buzz och ritningen anpassar takten efter vad datorn orkar.
-   ZIP-paketet till spelmenyn har konsolläget påslaget med window.KONSOL, se paketera.py.
+   I ZIP-paketet till Radxans spelmeny är window.KONSOL satt, se paketera.py. Där sköter menyns skript knapparna,
+   och det avslutar spelet när någon håller rött i två sekunder. Därför smyger man med grönt i Egg Heist där.
    Utan dem, alltså i den vanliga HTML-filen, är allt som förut. */
-const VAL=new URLSearchParams(location.search),konsol=VAL.has('konsol')||!!window.KONSOL;if(konsol)document.documentElement.classList.add('konsol');
-const skicka=(vag,data)=>fetch(vag,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(r=>{if(!r.ok)throw Error(vag+' '+r.status)});
+const VAL=new URLSearchParams(location.search),iMeny=!!window.KONSOL,konsol=iMeny||VAL.has('konsol'),SMYG=iMeny?'g':'r';if(konsol)document.documentElement.classList.add('konsol');
+const skicka=async(vag,data)=>iMeny?null:fetch(vag,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(r=>{if(!r.ok)throw Error(vag+' '+r.status)});
 
 /* ---- Ritningens takt ----
    Hinner datorn inte 60 bilder/s i en scen ritas varannan bild i stället. Jämna 30 känns bättre än ojämna 45.
@@ -790,24 +791,24 @@ const grafik=()=>{try{const g=document.createElement('canvas').getContext('webgl
 
 /* ---- Buzz genom den lokala tjänsten ---- Tjänsten ser ut som en WebHID-enhet för resten av spelet. */
 let buzzLage='soker';
-const buzz={productName:'Buzz via evdev',opened:true,sendReport:(id,d)=>{const l=[...d.slice(1,5)].map(x=>x?1:0);return window.Buzz?Promise.resolve(Buzz.setLights([1,2,3,4].filter(n=>l[n-1]))):skicka('/lampor',{lampor:l})}};
+const buzz={productName:'Buzz via evdev',opened:true,sendReport:(id,d)=>{const l=[...d.slice(1,5)].map(x=>x?1:0);return window.Buzz?Buzz.setLights([1,2,3,4].filter(n=>l[n-1])):skicka('/lampor',{lampor:l})}};
 const buzzByt=l=>{buzzLage=l;l=='ansluten'?hid.found(buzz):hid.lost(buzz);if(!token)titleMsg()};
-/* Radxans gemensamma hjälp (~/radxa-buzz/web.py) om sidan visas därifrån, annars spelets egen tjänst */
-const buzzStart=()=>new Promise(r=>{const s=document.createElement('script');s.src='/__buzz/buzz.js';s.onload=()=>{if(window.Buzz){Buzz.onStatus(c=>buzzByt(c?'ansluten':'saknas'));Buzz.onButton(e=>input(e));addEventListener('pagehide',()=>Buzz.close())}else lyssna();r()};s.onerror=()=>{lyssna();r()};document.head.append(s)});
+/* I spelmenyn finns konsolens egen klient (window.Buzz), annars används spelets tjänst */
+const buzzStart=()=>{if(window.Buzz){Buzz.onStatus(c=>buzzByt(c?'ansluten':'saknas'));Buzz.onButton(e=>input(e))}else if(iMeny)buzzByt('saknar stod');else lyssna()};
 function lyssna(){const k=new EventSource('/handelser');
  k.onmessage=e=>{const m=JSON.parse(e.data);if(m.knappar)return inputs(m.knappar);if(m.enhet)buzzByt(m.enhet)};
  k.onerror=()=>buzzByt(k.readyState==2?'saknar stod':'soker')}
 
 /* ---- Menyn från soffan ---- Håll blått och gult på samma kontroll i en och en halv sekund. */
-let menyKlar=true;
+let menyKlar=true;const kanHem=()=>typeof window.Buzz?.home=='function',hem=()=>{setLamps([0,0,0,0]);Buzz.home()};
 setInterval(()=>{const nu=performance.now(),h=nere.some(n=>n.b&&n.y&&nu-Math.max(n.b,n.y)>1500);if(!h){if(!nere.some(n=>n.b&&n.y))menyKlar=true;return}if(!menyKlar)return;menyKlar=false;if($('#ktest'))testStang();else if(token&&!paused)menu()},100);
 function konsolTitel(t){const m=$('#msg'),r=$('#title .row');r.hidden=buzzLage!='saknar stod';$('#go').textContent='Connect Buzz controllers';
- m.innerHTML=t?esc(t):hid.dev?`${key('r',-1)} Press red to start &nbsp; ${key('y',-1)} Test the buttons`:{nekad:'The controllers are connected, but the game may not read them. Run the installation again.','saknar stod':'Preview on this computer. Connect the controllers here, or press 1 on the keyboard.'}[buzzLage]||'Plug in the USB cable for the Buzz controllers.'}
+ m.innerHTML=t?esc(t):hid.dev?`${key('r',-1)} Press red to start &nbsp; ${key('y',-1)} Test the buttons${kanHem()?` &nbsp; ${key('g',-1)} Quit`:''}`:{nekad:'The controllers are connected, but the game may not read them. Run the installation again.','saknar stod':'Preview on this computer. Connect the controllers here, or press 1 on the keyboard.'}[buzzLage]||'Plug in the USB cable for the Buzz controllers.'}
 
 /* ---- Knapptest ---- Gult på startmenyn. Visar varje knapp, tryckningens längd och lampan. */
 function testOppna(){const e=document.createElement('div');e.id='ktest';e.innerHTML=`<h2>Button test</h2><div>${[0,1,2,3].map(i=>`<section data-i="${i}"><b>Player ${i+1}</b>${[...KO].map(c=>`<i class="key ${c}" data-b="${c}"></i>`).join('')}<small>&nbsp;</small></section>`).join('')}</div><p>Red lights the lamp. Hold ${key('b',-1)}${key('y',-1)} to leave.</p>`;document.body.append(e);setLamps([0,0,0,0])}
 function testStang(){$('#ktest').remove();setLamps([0,0,0,0]);homeAt=performance.now()}
-function knappTest(i,b,pa){const e=$('#ktest');if(!e){if(konsol&&pa&&b=='y'&&!token&&ready3d&&performance.now()>homeAt+600){testOppna();return true}return false}
+function knappTest(i,b,pa){const e=$('#ktest');if(!e){if(pa&&b=='g'&&!token&&kanHem()&&performance.now()>homeAt+600){hem();return true}if(konsol&&pa&&b=='y'&&!token&&ready3d&&performance.now()>homeAt+600){testOppna();return true}return false}
  const s=e.querySelector(`[data-i="${i}"]`);s.querySelector(`[data-b="${b}"]`).classList.toggle('ner',pa);if(pa)s.querySelector('small').textContent=FARG[b];if(b=='r')lamp(i,pa);return true}
 
 /* ---- Uppvärmning ---- Figurer och föremål räknas fram första gången de syns. Här görs det innan spelet börjar. */
@@ -824,7 +825,7 @@ async function provkor(){matare.tyst=true;const ut=[];for(const n of['title',...
 
 async function konsolStart(){addEventListener('error',e=>skicka('/matning',{fel:e.message+' '+(e.error?.stack||'').split('\n')[1]}).catch(()=>{}));
  await varm();if(VAL.has('matning')){takt.rita=raw=>{matare.bild(raw,true);return true};takt.halv=false;await skicka('/klar',{grafik:grafik()});return provkor().then(()=>{W.set('title',{fresh:1});W.seatSet(P.map(()=>({show:false})))})}
- homeAt=performance.now();await buzzStart();await skicka('/klar',{grafik:grafik()}).catch(()=>{})}
+ homeAt=performance.now();buzzStart();await skicka('/klar',{grafik:grafik()}).catch(()=>{})}
 
 /* ---------- Spelare ---------- */
 const P=[0,1,2,3].map(i=>({i,on:false,bot:false,ch:i,name:'',score:0,ready:false,st:{}}));
@@ -959,32 +960,32 @@ function mineField(extra){const C=7,R=5,nb=i=>{const x=i%C,y=i/C|0,o=[];for(let 
 const G={
 /* ---- De fem huvudspelen. Alla körs i tre lägen med samma regler:
    mode 'demo' = figurerna visar, 'try' = provrunda utan poäng, '' = på riktigt ---- */
-egg:{name:'Egg Heist',short:'Sneak up on the ostrich',goal:'Steal 3 eggs from the ostrich!',tune:'smyg',keys:[['r','Hold: sneak. Let go: freeze!']],
+egg:{name:'Egg Heist',short:'Sneak up on the ostrich',goal:'Steal 3 eggs from the ostrich!',tune:'smyg',keys:[[SMYG,'Hold: sneak. Let go: freeze!']],
 async play(){const v=zero(),a=act(),ids=a.map(p=>p.i),T=mode=='demo'?9600:75000,WIN=3,sc=scene('egg','<div class="top" id="mt"></div><div id="st"></div>'),w=sc.w,pl={},co=coach(ids);sc.start(ids);$('#pods').classList.add('mini');ids.forEach(i=>note(i,nm(P[i])));music('smyg');
  let last=0,st='',until=0,upAt=0,names=true,looks=0,goldAt=rnd(11000,17000),mp=0;ids.forEach(i=>w[i]={f:0,go:false,sp:0,egg:0,back:0,stun:0,hit:0});
  const TXT={down:['g','SNEAK!'],warn:['y','CAREFUL …'],up:['r','FREEZE!']};
  const set=(s,t,d)=>{if(st=='up'&&s!='up')for(const i of ids)if(w[i].f>.08&&!w[i].back&&mode=='try')tryOk(i);st=s;until=t+d;sc.look(s);($(mode?'#how b':'#st')||{}).innerHTML=`<span class="sign ${TXT[s][0]} pop">${TXT[s][1]}</span>`;
   if(s=='down')setLamps(P.map(p=>p.on));else if(s=='warn'){pat(blink(ids,80));S.alarm()}else{upAt=t;looks++;allLamps(0);S.gasp();tone(330,.28,'sawtooth',.09,0,760)}};
  set('down',0,mode=='demo'?3000:rnd(2600,3600));
- await phase(T,(i,b,t)=>{if(b!='r')co.bad(i)},
+ await phase(T,(i,b,t)=>{if(b!=SMYG)co.bad(i)},
   (t,done)=>{const dt=Math.min(.1,(t-last)/1000);last=t;if(names&&t>2400){names=false;ids.forEach(i=>w[i].stun||note(i))}if(!mode){$('#mt').textContent=mp?`Match point! · ${Math.ceil((T-t)/1000)} s`:`First to ${WIN} eggs · ${Math.ceil((T-t)/1000)} s`;hurry(T-t);if(!sc.gold&&t>goldAt){sc.gold=1;goldAt=1e9;W.pop(W.size[0]/2-176,W.size[1]-78,'Golden egg! +2','gld',3,1800);S.coin(5)}}
    if(t>until){if(mode=='demo')set(st=='down'?'warn':st=='warn'?'up':'down',t,st=='down'?1000:st=='warn'?1700:9e4);
     else if(st=='down')set('warn',t,mode?1100:Math.max(560,950-looks*35));else if(st=='warn'){if(!mode&&looks>2&&Math.random()<.2)set('down',t,rnd(900,1900));else set('up',t,rnd(1200,2000))}else set('down',t,mode?3000:rnd(1500,3900))}
    for(const i of ids){const q=w[i];
     if(q.back){q.back=Math.max(0,q.back-dt*(q.hit?1.15:.8));q.f=q.bf*q.back;if(!q.back){q.f=0;q.hit=0;q.stun=t+(q.egg&&!q.hit?150:500)}continue}
     if(q.stun&&t>=q.stun){q.stun=0;mood(i);note(i)}
-    const h=!q.stun&&!!held[i].r;if(h!=q.go){q.go=h;q.sp=h?.13:0;W.kick(i,h?.07:-.1);if(h){co.good(i,t);if(!names)note(i)}else{burst(...W.px(i,'desk'),3,{v:70,g:-20,life:.35,size:12,k:'c',c:['#fff2cc','#e0c088']});if(!q.stun&&q.f>.12&&(st=='up'?t-upAt<330:st=='warn'&&until-t<170)&&mode!='demo'){W.popAt(i,'Phew!','b',2);W.emote(i,'sweat')}}}
+    const h=!q.stun&&!!held[i][SMYG];if(h!=q.go){q.go=h;q.sp=h?.13:0;W.kick(i,h?.07:-.1);if(h){co.good(i,t);if(!names)note(i)}else{burst(...W.px(i,'desk'),3,{v:70,g:-20,life:.35,size:12,k:'c',c:['#fff2cc','#e0c088']});if(!q.stun&&q.f>.12&&(st=='up'?t-upAt<330:st=='warn'&&until-t<170)&&mode!='demo'){W.popAt(i,'Phew!','b',2);W.emote(i,'sweat')}}}
     if(!h)continue;
     if(st=='up'&&t-upAt>330){q.go=false;q.back=1;q.bf=q.f;q.hit=1;q.stun=1e9;stat(i,'peck');W.popAt(i,'Caught!','hot',3,1200);mood(i,'sad');co.bad(i);co.bad(i);S.bonk();S.bad();talk(i,-1);laugh(i);shake();stop_(110);burst(...W.px(i,'body'),14,{v:330,life:.6,size:14,k:'c',c:['#fff','#ffd02e','#ff3a2a']});continue}
     q.sp=Math.min(.27,q.sp+dt*.05);q.f+=q.sp*dt;if((q.puff=(q.puff||0)+dt)>.22){q.puff=0;burst(...W.px(i,'desk'),1,{v:50,g:-40,life:.35,size:12,k:'c',c:['#fff2cc','#e0c088']})}
     if(q.f>=1){q.f=1;q.go=false;q.back=1;q.bf=1;q.hit=0;q.gold=sc.gold;q.egg+=sc.gold?2:1;v[i]=q.egg*100;stat(i,'eggs',sc.gold?2:1);W.popAt(i,sc.gold?'+2':'+1','gld',sc.gold?6:4,1100);if(sc.gold){sc.gold=0;goldAt=t+rnd(14000,20000);S.fan()}q.stun=1e9;S.coin(q.egg*2);talk(i,1);cheer(i,24);co.good(i,t);if(q.egg==WIN-1&&!mp&&!mode)mp=1;if(q.egg>=WIN&&!mode){slow(700,.35);closeUp(i,1.55,1500);done()}}}
-   co.tick(t,i=>w[i].back||w[i].stun?null:st=='down'?held[i].r?null:['r','Hold!']:held[i].r?['x','Let go!']:null);
-   if(mode=='demo'){cap(t,[[0,'r','Hold RED to sneak'],[2900,'x','She wakes up … let go!'],[4200,'','Moved? Back to start!'],[6500,'','First to 3 eggs wins!']])}if(tryOver(t))done()},
+   co.tick(t,i=>w[i].back||w[i].stun?null:st=='down'?held[i][SMYG]?null:[SMYG,'Hold!']:held[i][SMYG]?['x','Let go!']:null);
+   if(mode=='demo'){cap(t,[[0,SMYG,`Hold ${FARG[SMYG].toUpperCase()} to sneak`],[2900,'x','She wakes up … let go!'],[4200,'','Moved? Back to start!'],[6500,'','First to 3 eggs wins!']])}if(tryOver(t))done()},
   (p,t,hit)=>{const i=p.i,q=w[i],k=ids.indexOf(i),m=pl[i]||(pl[i]={s:sk(p)});
-   if(mode=='demo'){hit('r',t>450+k*140&&(t<3200+k*130||k==1&&t<4500||t>6000+k*200));return}
+   if(mode=='demo'){hit(SMYG,t>450+k*140&&(t<3200+k*130||k==1&&t<4500||t>6000+k*200));return}
    if(m.st!=st){m.st=st;m.at=t+(st=='up'?rnd(90,250)+(1-m.s)*rnd(0,330):st=='warn'?(Math.random()<.35+.5*m.s?rnd(150,450):1e9):rnd(200,700)+(1-m.s)*600);m.d=0}
-   if(!m.d&&t>m.at){m.d=1;hit('r',st=='down')}});
- allLamps(0);ids.forEach(i=>{held[i].r=false;tip(i)});if(mode)return v;music();for(const i of ids)v[i]=w[i].egg*100+(w[i].back?0:Math.round(w[i].f*90));const m=Math.max(...Object.values(v)),e=Math.max(...ids.map(i=>w[i].egg)),wn=ids.filter(i=>v[i]==m);sc.look('down');$('#st').innerHTML='';
+   if(!m.d&&t>m.at){m.d=1;hit(SMYG,st=='down')}});
+ allLamps(0);ids.forEach(i=>{held[i][SMYG]=false;tip(i)});if(mode)return v;music();for(const i of ids)v[i]=w[i].egg*100+(w[i].back?0:Math.round(w[i].f*90));const m=Math.max(...Object.values(v)),e=Math.max(...ids.map(i=>w[i].egg)),wn=ids.filter(i=>v[i]==m);sc.look('down');$('#st').innerHTML='';
  ids.forEach(i=>{w[i].go=false;note(i,w[i].egg+(w[i].egg==1?' egg':' eggs'),v[i]==m?'good':'');mood(i,v[i]==m?'happy':'')});ov(plate(e>=WIN?`${esc(nm(P[wn[0]]))} got ${e} eggs!`:'Time is up!','big')+(e<WIN&&e?plate(`Most eggs: ${wn.map(i=>esc(nm(P[i]))).join(' and ')}`):''));S.ok();S.clap();await sleep(2800);return v}},
 
 bridge:{name:'Bridge Battle',short:'Knock out their poles',goal:'Be the last one standing!',tune:'bro',keys:[['bogy','Throw at that colour','Throw'],['r','Shield. Bounce it back!','Shield']],

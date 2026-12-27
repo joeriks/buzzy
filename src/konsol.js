@@ -1,10 +1,11 @@
 /* ---------- Konsolläget ----------
    Spelet startas på Radxan med ?konsol i adressen, från radxa/server.py. Då kommer knapptrycken från den lokala
    tjänsten, startmenyn styrs med Buzz och ritningen anpassar takten efter vad datorn orkar.
-   ZIP-paketet till spelmenyn har konsolläget påslaget med window.KONSOL, se paketera.py.
+   I ZIP-paketet till Radxans spelmeny är window.KONSOL satt, se paketera.py. Där sköter menyns skript knapparna,
+   och det avslutar spelet när någon håller rött i två sekunder. Därför smyger man med grönt i Egg Heist där.
    Utan dem, alltså i den vanliga HTML-filen, är allt som förut. */
-const VAL=new URLSearchParams(location.search),konsol=VAL.has('konsol')||!!window.KONSOL;if(konsol)document.documentElement.classList.add('konsol');
-const skicka=(vag,data)=>fetch(vag,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(r=>{if(!r.ok)throw Error(vag+' '+r.status)});
+const VAL=new URLSearchParams(location.search),iMeny=!!window.KONSOL,konsol=iMeny||VAL.has('konsol'),SMYG=iMeny?'g':'r';if(konsol)document.documentElement.classList.add('konsol');
+const skicka=async(vag,data)=>iMeny?null:fetch(vag,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(r=>{if(!r.ok)throw Error(vag+' '+r.status)});
 
 /* ---- Ritningens takt ----
    Hinner datorn inte 60 bilder/s i en scen ritas varannan bild i stället. Jämna 30 känns bättre än ojämna 45.
@@ -23,24 +24,24 @@ const grafik=()=>{try{const g=document.createElement('canvas').getContext('webgl
 
 /* ---- Buzz genom den lokala tjänsten ---- Tjänsten ser ut som en WebHID-enhet för resten av spelet. */
 let buzzLage='soker';
-const buzz={productName:'Buzz via evdev',opened:true,sendReport:(id,d)=>{const l=[...d.slice(1,5)].map(x=>x?1:0);return window.Buzz?Promise.resolve(Buzz.setLights([1,2,3,4].filter(n=>l[n-1]))):skicka('/lampor',{lampor:l})}};
+const buzz={productName:'Buzz via evdev',opened:true,sendReport:(id,d)=>{const l=[...d.slice(1,5)].map(x=>x?1:0);return window.Buzz?Buzz.setLights([1,2,3,4].filter(n=>l[n-1])):skicka('/lampor',{lampor:l})}};
 const buzzByt=l=>{buzzLage=l;l=='ansluten'?hid.found(buzz):hid.lost(buzz);if(!token)titleMsg()};
-/* Radxans gemensamma hjälp (~/radxa-buzz/web.py) om sidan visas därifrån, annars spelets egen tjänst */
-const buzzStart=()=>new Promise(r=>{const s=document.createElement('script');s.src='/__buzz/buzz.js';s.onload=()=>{if(window.Buzz){Buzz.onStatus(c=>buzzByt(c?'ansluten':'saknas'));Buzz.onButton(e=>input(e));addEventListener('pagehide',()=>Buzz.close())}else lyssna();r()};s.onerror=()=>{lyssna();r()};document.head.append(s)});
+/* I spelmenyn finns konsolens egen klient (window.Buzz), annars används spelets tjänst */
+const buzzStart=()=>{if(window.Buzz){Buzz.onStatus(c=>buzzByt(c?'ansluten':'saknas'));Buzz.onButton(e=>input(e))}else if(iMeny)buzzByt('saknar stod');else lyssna()};
 function lyssna(){const k=new EventSource('/handelser');
  k.onmessage=e=>{const m=JSON.parse(e.data);if(m.knappar)return inputs(m.knappar);if(m.enhet)buzzByt(m.enhet)};
  k.onerror=()=>buzzByt(k.readyState==2?'saknar stod':'soker')}
 
 /* ---- Menyn från soffan ---- Håll blått och gult på samma kontroll i en och en halv sekund. */
-let menyKlar=true;
+let menyKlar=true;const kanHem=()=>typeof window.Buzz?.home=='function',hem=()=>{setLamps([0,0,0,0]);Buzz.home()};
 setInterval(()=>{const nu=performance.now(),h=nere.some(n=>n.b&&n.y&&nu-Math.max(n.b,n.y)>1500);if(!h){if(!nere.some(n=>n.b&&n.y))menyKlar=true;return}if(!menyKlar)return;menyKlar=false;if($('#ktest'))testStang();else if(token&&!paused)menu()},100);
 function konsolTitel(t){const m=$('#msg'),r=$('#title .row');r.hidden=buzzLage!='saknar stod';$('#go').textContent='Connect Buzz controllers';
- m.innerHTML=t?esc(t):hid.dev?`${key('r',-1)} Press red to start &nbsp; ${key('y',-1)} Test the buttons`:{nekad:'The controllers are connected, but the game may not read them. Run the installation again.','saknar stod':'Preview on this computer. Connect the controllers here, or press 1 on the keyboard.'}[buzzLage]||'Plug in the USB cable for the Buzz controllers.'}
+ m.innerHTML=t?esc(t):hid.dev?`${key('r',-1)} Press red to start &nbsp; ${key('y',-1)} Test the buttons${kanHem()?` &nbsp; ${key('g',-1)} Quit`:''}`:{nekad:'The controllers are connected, but the game may not read them. Run the installation again.','saknar stod':'Preview on this computer. Connect the controllers here, or press 1 on the keyboard.'}[buzzLage]||'Plug in the USB cable for the Buzz controllers.'}
 
 /* ---- Knapptest ---- Gult på startmenyn. Visar varje knapp, tryckningens längd och lampan. */
 function testOppna(){const e=document.createElement('div');e.id='ktest';e.innerHTML=`<h2>Button test</h2><div>${[0,1,2,3].map(i=>`<section data-i="${i}"><b>Player ${i+1}</b>${[...KO].map(c=>`<i class="key ${c}" data-b="${c}"></i>`).join('')}<small>&nbsp;</small></section>`).join('')}</div><p>Red lights the lamp. Hold ${key('b',-1)}${key('y',-1)} to leave.</p>`;document.body.append(e);setLamps([0,0,0,0])}
 function testStang(){$('#ktest').remove();setLamps([0,0,0,0]);homeAt=performance.now()}
-function knappTest(i,b,pa){const e=$('#ktest');if(!e){if(konsol&&pa&&b=='y'&&!token&&ready3d&&performance.now()>homeAt+600){testOppna();return true}return false}
+function knappTest(i,b,pa){const e=$('#ktest');if(!e){if(pa&&b=='g'&&!token&&kanHem()&&performance.now()>homeAt+600){hem();return true}if(konsol&&pa&&b=='y'&&!token&&ready3d&&performance.now()>homeAt+600){testOppna();return true}return false}
  const s=e.querySelector(`[data-i="${i}"]`);s.querySelector(`[data-b="${b}"]`).classList.toggle('ner',pa);if(pa)s.querySelector('small').textContent=FARG[b];if(b=='r')lamp(i,pa);return true}
 
 /* ---- Uppvärmning ---- Figurer och föremål räknas fram första gången de syns. Här görs det innan spelet börjar. */
@@ -57,4 +58,4 @@ async function provkor(){matare.tyst=true;const ut=[];for(const n of['title',...
 
 async function konsolStart(){addEventListener('error',e=>skicka('/matning',{fel:e.message+' '+(e.error?.stack||'').split('\n')[1]}).catch(()=>{}));
  await varm();if(VAL.has('matning')){takt.rita=raw=>{matare.bild(raw,true);return true};takt.halv=false;await skicka('/klar',{grafik:grafik()});return provkor().then(()=>{W.set('title',{fresh:1});W.seatSet(P.map(()=>({show:false})))})}
- homeAt=performance.now();await buzzStart();await skicka('/klar',{grafik:grafik()}).catch(()=>{})}
+ homeAt=performance.now();buzzStart();await skicka('/klar',{grafik:grafik()}).catch(()=>{})}

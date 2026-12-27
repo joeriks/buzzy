@@ -1,31 +1,31 @@
 /* ---- De fem huvudspelen. Alla körs i tre lägen med samma regler:
    mode 'demo' = figurerna visar, 'try' = provrunda utan poäng, '' = på riktigt ---- */
-egg:{name:'Egg Heist',short:'Sneak up on the ostrich',goal:'Steal 3 eggs from the ostrich!',tune:'smyg',keys:[['r','Hold: sneak. Let go: freeze!']],
+egg:{name:'Egg Heist',short:'Sneak up on the ostrich',goal:'Steal 3 eggs from the ostrich!',tune:'smyg',keys:[[SMYG,'Hold: sneak. Let go: freeze!']],
 async play(){const v=zero(),a=act(),ids=a.map(p=>p.i),T=mode=='demo'?9600:75000,WIN=3,sc=scene('egg','<div class="top" id="mt"></div><div id="st"></div>'),w=sc.w,pl={},co=coach(ids);sc.start(ids);$('#pods').classList.add('mini');ids.forEach(i=>note(i,nm(P[i])));music('smyg');
  let last=0,st='',until=0,upAt=0,names=true,looks=0,goldAt=rnd(11000,17000),mp=0;ids.forEach(i=>w[i]={f:0,go:false,sp:0,egg:0,back:0,stun:0,hit:0});
  const TXT={down:['g','SNEAK!'],warn:['y','CAREFUL …'],up:['r','FREEZE!']};
  const set=(s,t,d)=>{if(st=='up'&&s!='up')for(const i of ids)if(w[i].f>.08&&!w[i].back&&mode=='try')tryOk(i);st=s;until=t+d;sc.look(s);($(mode?'#how b':'#st')||{}).innerHTML=`<span class="sign ${TXT[s][0]} pop">${TXT[s][1]}</span>`;
   if(s=='down')setLamps(P.map(p=>p.on));else if(s=='warn'){pat(blink(ids,80));S.alarm()}else{upAt=t;looks++;allLamps(0);S.gasp();tone(330,.28,'sawtooth',.09,0,760)}};
  set('down',0,mode=='demo'?3000:rnd(2600,3600));
- await phase(T,(i,b,t)=>{if(b!='r')co.bad(i)},
+ await phase(T,(i,b,t)=>{if(b!=SMYG)co.bad(i)},
   (t,done)=>{const dt=Math.min(.1,(t-last)/1000);last=t;if(names&&t>2400){names=false;ids.forEach(i=>w[i].stun||note(i))}if(!mode){$('#mt').textContent=mp?`Match point! · ${Math.ceil((T-t)/1000)} s`:`First to ${WIN} eggs · ${Math.ceil((T-t)/1000)} s`;hurry(T-t);if(!sc.gold&&t>goldAt){sc.gold=1;goldAt=1e9;W.pop(W.size[0]/2-176,W.size[1]-78,'Golden egg! +2','gld',3,1800);S.coin(5)}}
    if(t>until){if(mode=='demo')set(st=='down'?'warn':st=='warn'?'up':'down',t,st=='down'?1000:st=='warn'?1700:9e4);
     else if(st=='down')set('warn',t,mode?1100:Math.max(560,950-looks*35));else if(st=='warn'){if(!mode&&looks>2&&Math.random()<.2)set('down',t,rnd(900,1900));else set('up',t,rnd(1200,2000))}else set('down',t,mode?3000:rnd(1500,3900))}
    for(const i of ids){const q=w[i];
     if(q.back){q.back=Math.max(0,q.back-dt*(q.hit?1.15:.8));q.f=q.bf*q.back;if(!q.back){q.f=0;q.hit=0;q.stun=t+(q.egg&&!q.hit?150:500)}continue}
     if(q.stun&&t>=q.stun){q.stun=0;mood(i);note(i)}
-    const h=!q.stun&&!!held[i].r;if(h!=q.go){q.go=h;q.sp=h?.13:0;W.kick(i,h?.07:-.1);if(h){co.good(i,t);if(!names)note(i)}else{burst(...W.px(i,'desk'),3,{v:70,g:-20,life:.35,size:12,k:'c',c:['#fff2cc','#e0c088']});if(!q.stun&&q.f>.12&&(st=='up'?t-upAt<330:st=='warn'&&until-t<170)&&mode!='demo'){W.popAt(i,'Phew!','b',2);W.emote(i,'sweat')}}}
+    const h=!q.stun&&!!held[i][SMYG];if(h!=q.go){q.go=h;q.sp=h?.13:0;W.kick(i,h?.07:-.1);if(h){co.good(i,t);if(!names)note(i)}else{burst(...W.px(i,'desk'),3,{v:70,g:-20,life:.35,size:12,k:'c',c:['#fff2cc','#e0c088']});if(!q.stun&&q.f>.12&&(st=='up'?t-upAt<330:st=='warn'&&until-t<170)&&mode!='demo'){W.popAt(i,'Phew!','b',2);W.emote(i,'sweat')}}}
     if(!h)continue;
     if(st=='up'&&t-upAt>330){q.go=false;q.back=1;q.bf=q.f;q.hit=1;q.stun=1e9;stat(i,'peck');W.popAt(i,'Caught!','hot',3,1200);mood(i,'sad');co.bad(i);co.bad(i);S.bonk();S.bad();talk(i,-1);laugh(i);shake();stop_(110);burst(...W.px(i,'body'),14,{v:330,life:.6,size:14,k:'c',c:['#fff','#ffd02e','#ff3a2a']});continue}
     q.sp=Math.min(.27,q.sp+dt*.05);q.f+=q.sp*dt;if((q.puff=(q.puff||0)+dt)>.22){q.puff=0;burst(...W.px(i,'desk'),1,{v:50,g:-40,life:.35,size:12,k:'c',c:['#fff2cc','#e0c088']})}
     if(q.f>=1){q.f=1;q.go=false;q.back=1;q.bf=1;q.hit=0;q.gold=sc.gold;q.egg+=sc.gold?2:1;v[i]=q.egg*100;stat(i,'eggs',sc.gold?2:1);W.popAt(i,sc.gold?'+2':'+1','gld',sc.gold?6:4,1100);if(sc.gold){sc.gold=0;goldAt=t+rnd(14000,20000);S.fan()}q.stun=1e9;S.coin(q.egg*2);talk(i,1);cheer(i,24);co.good(i,t);if(q.egg==WIN-1&&!mp&&!mode)mp=1;if(q.egg>=WIN&&!mode){slow(700,.35);closeUp(i,1.55,1500);done()}}}
-   co.tick(t,i=>w[i].back||w[i].stun?null:st=='down'?held[i].r?null:['r','Hold!']:held[i].r?['x','Let go!']:null);
-   if(mode=='demo'){cap(t,[[0,'r','Hold RED to sneak'],[2900,'x','She wakes up … let go!'],[4200,'','Moved? Back to start!'],[6500,'','First to 3 eggs wins!']])}if(tryOver(t))done()},
+   co.tick(t,i=>w[i].back||w[i].stun?null:st=='down'?held[i][SMYG]?null:[SMYG,'Hold!']:held[i][SMYG]?['x','Let go!']:null);
+   if(mode=='demo'){cap(t,[[0,SMYG,`Hold ${FARG[SMYG].toUpperCase()} to sneak`],[2900,'x','She wakes up … let go!'],[4200,'','Moved? Back to start!'],[6500,'','First to 3 eggs wins!']])}if(tryOver(t))done()},
   (p,t,hit)=>{const i=p.i,q=w[i],k=ids.indexOf(i),m=pl[i]||(pl[i]={s:sk(p)});
-   if(mode=='demo'){hit('r',t>450+k*140&&(t<3200+k*130||k==1&&t<4500||t>6000+k*200));return}
+   if(mode=='demo'){hit(SMYG,t>450+k*140&&(t<3200+k*130||k==1&&t<4500||t>6000+k*200));return}
    if(m.st!=st){m.st=st;m.at=t+(st=='up'?rnd(90,250)+(1-m.s)*rnd(0,330):st=='warn'?(Math.random()<.35+.5*m.s?rnd(150,450):1e9):rnd(200,700)+(1-m.s)*600);m.d=0}
-   if(!m.d&&t>m.at){m.d=1;hit('r',st=='down')}});
- allLamps(0);ids.forEach(i=>{held[i].r=false;tip(i)});if(mode)return v;music();for(const i of ids)v[i]=w[i].egg*100+(w[i].back?0:Math.round(w[i].f*90));const m=Math.max(...Object.values(v)),e=Math.max(...ids.map(i=>w[i].egg)),wn=ids.filter(i=>v[i]==m);sc.look('down');$('#st').innerHTML='';
+   if(!m.d&&t>m.at){m.d=1;hit(SMYG,st=='down')}});
+ allLamps(0);ids.forEach(i=>{held[i][SMYG]=false;tip(i)});if(mode)return v;music();for(const i of ids)v[i]=w[i].egg*100+(w[i].back?0:Math.round(w[i].f*90));const m=Math.max(...Object.values(v)),e=Math.max(...ids.map(i=>w[i].egg)),wn=ids.filter(i=>v[i]==m);sc.look('down');$('#st').innerHTML='';
  ids.forEach(i=>{w[i].go=false;note(i,w[i].egg+(w[i].egg==1?' egg':' eggs'),v[i]==m?'good':'');mood(i,v[i]==m?'happy':'')});ov(plate(e>=WIN?`${esc(nm(P[wn[0]]))} got ${e} eggs!`:'Time is up!','big')+(e<WIN&&e?plate(`Most eggs: ${wn.map(i=>esc(nm(P[i]))).join(' and ')}`):''));S.ok();S.clap();await sleep(2800);return v}},
 
 bridge:{name:'Bridge Battle',short:'Knock out their poles',goal:'Be the last one standing!',tune:'bro',keys:[['bogy','Throw at that colour','Throw'],['r','Shield. Bounce it back!','Shield']],
