@@ -43,6 +43,7 @@ Kommandot läser `src/` och `musik/` och skriver `button-bonkers.html`. Det krä
 | `src/data.js` | Frågor och andra texter |
 | `src/figs.js`, `src/bilder.js`, `src/miniatyrer.js` | Genererade bilder, ändra inte för hand |
 | `bilder/` | Originalbilderna |
+| `bildinstruktion/` | Beställning på springbilder till en bildgenerator, med posguide |
 | `verktyg/` | Skript som gör om originalbilderna |
 
 ### Byta bilder
