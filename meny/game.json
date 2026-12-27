@@ -1,0 +1,8 @@
+{
+  "id": "button-bonkers",
+  "title": "Button Bonkers!",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "description": "Tävla i korta småspel. Den som ligger sist väljer nästa spel, och varje spel ger poäng efter placering. Flest poäng efter sista spelet vinner. Datorspelare fyller tomma platser.",
+  "cover": "cover.webp"
+}

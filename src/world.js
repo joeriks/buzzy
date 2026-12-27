@@ -3,7 +3,9 @@
 const {sin,cos,PI,abs,min,max,random,round,floor}=Math,lerp=(a,b,k)=>a+(b-a)*k,ease=(dt,s)=>1-Math.exp(-dt*s);
 const INK='#33203a',CREAM='#fff8e4',COL={b:'#2f7df0',o:'#ff7a14',g:'#2fb84f',y:'#ffd02e',r:'#ff3a2a'},DK={b:'#1a4aa8',o:'#b84a04',g:'#17722f',y:'#c08a10',r:'#a01420'},LT={b:'#8dbcff',o:'#ffb45c',g:'#8ce89a',y:'#fff2a8',r:'#ff9a8a'};
 let cv,g,H=225,WD=400,S=4,K=2,T=0,bgc,flashI=0,flashC='#fff',shakeT=0,dark=0,darkTo=0,camY=0,camTo=0;
-const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},ctx=c=>c.getContext('2d',{willReadFrequently:false});
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},ctx=c=>c.getContext('2d',{willReadFrequently:false}),
+/* Duk som ska läsas av. Den ligger i vanligt minne, så att avläsningen inte väntar på grafikkretsen. */
+lasCtx=c=>c.getContext('2d',{willReadFrequently:true});
 /* ---- ritverktyg ---- */
 /* D = täthet: så många små rutor går det på en logisk pixel. Allt nedan ritas i den tätheten. */
 let D=2;const sn=v=>round(v*D)/D;
@@ -17,7 +19,7 @@ function grad(q,x,y,w,h,cols){const w0=w,h0=h;w=round(w*D);h=round(h*D);const c=
 /* rastrerat sken: var tredje, varannan eller alla rutor beroende pa avstand */
 const glows={};function glow(q,x,y,r,c,v=1){r=round(r);const k=r+c+(v*4|0);let s=glows[k];if(!s){s=glows[k]=mk(r*2,r*2);const z=ctx(s);z.fillStyle=c;for(let j=0;j<r*2;j++)for(let i=0;i<r*2;i++){const d=Math.hypot(i-r+.5,j-r+.5)/r;if(d<1&&(1-d)*(1-d)*18*v>BAY[(j&3)*4+(i&3)])z.fillRect(i,j,1,1)}}q.drawImage(s,round(x)-r,round(y)-r)}
 /* Pixeltext i Jersey 10. Bokstäverna läses av i typsnittets eget rutnät och ritas upp med rundade hörn. */
-const msk={};function mask(t,px=56/3){const key=px+t;let m=msk[key];if(m)return m;const c=mk(4,4),z=ctx(c),F=px+'px Jersey',h=ceil(px*1.3)+2,b=ceil(px*.95)+1;z.font=F;const tw=z.measureText(t).width,w=ceil(tw)+4;c.width=w;c.height=h;z.font=F;z.textBaseline='alphabetic';z.fillText(t,2,b);const d=z.getImageData(0,0,w,h).data,a=new Uint8Array(w*h);for(let i=0;i<a.length;i++)a[i]=d[i*4+3]>127?1:0;return msk[key]={w,h,a,b,tw}}
+const msk={};function mask(t,px=56/3){const key=px+t;let m=msk[key];if(m)return m;const c=mk(4,4),z=lasCtx(c),F=px+'px Jersey',h=ceil(px*1.3)+2,b=ceil(px*.95)+1;z.font=F;const tw=z.measureText(t).width,w=ceil(tw)+4;c.width=w;c.height=h;z.font=F;z.textBaseline='alphabetic';z.fillText(t,2,b);const d=z.getImageData(0,0,w,h).data,a=new Uint8Array(w*h);for(let i=0;i<a.length;i++)a[i]=d[i*4+3]>127?1:0;return msk[key]={w,h,a,b,tw}}
 /* f gånger så stor. Bara utåtgående hörn rundas, så att hålen i a, e och B förblir öppna. */
 const upM={};function upp(t,f){const k=f+t;if(upM[k])return upM[k];const{w,h,a}=mask(t),W=w*f,o=new Uint8Array(W*h*f),g=(x,y)=>x<0||y<0||x>=w||y>=h?0:a[y*w+x],r=f*.92;for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!g(x,y))continue;const u=g(x,y-1),d=g(x,y+1),l=g(x-1,y),e=g(x+1,y);for(let j=0;j<f;j++)for(let i=0;i<f;i++){let X_=0,Y=0;if(i+.5<r&&!l)X_=r-i-.5;else if(f-i-.5<r&&!e)X_=r-(f-i-.5);if(j+.5<r&&!u)Y=r-j-.5;else if(f-j-.5<r&&!d)Y=r-(f-j-.5);if(f>1&&X_&&Y&&X_*X_+Y*Y>r*r)continue;o[(y*f+j)*W+x*f+i]=1}}return upM[k]={w:W,h:h*f,a:o,b:mask(t).b*f}}
 const paintM=(z,m,c,x,y)=>{z.fillStyle=c;for(let j=0;j<m.h;j++){let a=-1;for(let i=0;i<=m.w;i++){const v=i<m.w&&m.a[j*m.w+i];if(v&&a<0)a=i;else if(!v&&a>=0){z.fillRect(x+a,y+j,i-a,1);a=-1}}}};
@@ -69,7 +71,7 @@ const POSE={press:'idle',soot:'jolt'},figOf=(k,pose)=>IMG[k][POSE[pose]||pose]||
 /* Föremål och bakgrunder är också bilder (BILD, från bilder.py). pic ger en frilagd bild i spelets täthet.
    skala: logiska pixlar per källpixel. o.farg byter ut rött mot en annan färg. */
 const PIC={},loadPics=()=>Promise.all(Object.entries(BILD).map(async([n,[d,ox,oy]])=>{const im=new Image;im.src='data:image/webp;base64,'+d;await im.decode();PIC[n]={im,ox,oy}}));
-function pic(n,z,o={}){const e=o.r||K,tn=o.r?null:TINT[world.mil],key='p'+[n,z,e,o.farg||'',o.guld||'',tn?world.mil:''];let c=cache[key];if(c)return c;const m=PIC[n],w=ceil(m.im.width*z*e)+2,h=ceil(m.im.height*z*e)+2;c=mk(w,h);const q=ctx(c);q.imageSmoothingEnabled=true;q.imageSmoothingQuality='high';q.drawImage(m.im,1,1,m.im.width*z*e,m.im.height*z*e);const d=q.getImageData(0,0,w,h),D_=d.data,F=o.farg&&[mix(o.farg,'#1c1430',.45),o.farg,mix(o.farg,'#ffffff',.45)].map(hex);
+function pic(n,z,o={}){const e=o.r||K,tn=o.r?null:TINT[world.mil],key='p'+[n,z,e,o.farg||'',o.guld||'',tn?world.mil:''];let c=cache[key];if(c)return c;const m=PIC[n],w=ceil(m.im.width*z*e)+2,h=ceil(m.im.height*z*e)+2;c=mk(w,h);const q=ctx(c),l_=lasCtx(mk(w,h));l_.imageSmoothingEnabled=true;l_.imageSmoothingQuality='high';l_.drawImage(m.im,1,1,m.im.width*z*e,m.im.height*z*e);const d=l_.getImageData(0,0,w,h),D_=d.data,F=o.farg&&[mix(o.farg,'#1c1430',.45),o.farg,mix(o.farg,'#ffffff',.45)].map(hex);
  const GU=o.guld&&['#5c2c14','#b8641c','#f0a428','#ffd848','#fff8c0'].map(hex);for(let i=0;i<D_.length;i+=4){D_[i+3]=D_[i+3]>112?255:0;if(GU){const l=(D_[i]*.35+D_[i+1]*.5+D_[i+2]*.15)/255,lo=n=='agg'?.45:.08,hi=n=='agg'?.97:.6,v=max(0,min(3.999,(l-lo)/(hi-lo)*4)),a=GU[v|0],b=GU[(v|0)+1];if(l>.24||n!='agg')for(let j=0;j<3;j++)D_[i+j]=a[j]+(b[j]-a[j])*(v%1);continue}if(F&&D_[i]>90&&D_[i]>D_[i+1]*1.7&&D_[i]>D_[i+2]*1.5){const v=min(1,max(0,(D_[i]-90)/160))*2,a=F[v|0],b=F[min(2,(v|0)+1)],u=v%1;for(let j=0;j<3;j++)D_[i+j]=a[j]+(b[j]-a[j])*u}}q.putImageData(d,0,0);if(tn){q.globalCompositeOperation='source-atop';q.fillStyle=tn;q.fillRect(0,0,w,h)}
  c.ox=m.ox*z+1/e;c.oy=m.oy*z+1/e;c.r=e;return cache[key]=c}
 /* Bakgrundsbild som täcker duken. Bildens rad yi hamnar på höjden ys. Ger skala och omräkning. */
@@ -80,8 +82,8 @@ function backdrop(q,n,yi,ys,o={}){const im=PIC['bg_'+n].im,w=im.width,h=im.heigh
 /* miljöns ljus färgar figurerna lite */
 const TINT={sunset:'rgba(255,120,70,.13)',night:'rgba(40,60,160,.24)',storm:'rgba(40,60,90,.2)'};
 function man(k,pose,f,crown,z=1,r=K){const tn=r==K?TINT[world.mil]:null,key='m'+[k,pose,f%2,z,r,tn?world.mil:''];let s=cache[key];if(s)return s;const m=figOf(k,pose),a=f%2,u=FU*z*r,sx=pose=='press'?1.05:pose=='happy'&&a?1.02:1,sy=pose=='press'?.93:pose=='happy'&&a?.97:1,rot=pose=='jolt'&&a?-.07:0,P=ceil(14*z*r),w=ceil(m.im.width*u*1.05)+P*2,h=ceil(m.im.height*u)+P*2,ox=round(m.ox*u*1.02)+P,oy=round(m.oy*u)+P;
- const c=mk(w,h),q=ctx(c);q.imageSmoothingEnabled=true;q.imageSmoothingQuality='high';q.translate(ox,oy);if(rot){q.translate(0,-30*z*r);q.rotate(rot);q.translate(0,30*z*r)}q.scale(u*sx,u*sy);q.drawImage(m.im,-m.ox,-m.oy);q.setTransform(1,0,0,1,0,0);
- const d=q.getImageData(0,0,w,h),D=d.data;for(let i=3;i<D.length;i+=4)D[i]=D[i]>112?255:0;q.putImageData(d,0,0);if(tn){q.globalCompositeOperation='source-atop';q.fillStyle=tn;q.fillRect(0,0,w,h);q.globalCompositeOperation='source-over'}c.ox=ox/r;c.oy=oy/r;c.r=r;return cache[key]=c}
+ const c=mk(w,h),q=ctx(c),l=lasCtx(mk(w,h));l.imageSmoothingEnabled=true;l.imageSmoothingQuality='high';l.translate(ox,oy);if(rot){l.translate(0,-30*z*r);l.rotate(rot);l.translate(0,30*z*r)}l.scale(u*sx,u*sy);l.drawImage(m.im,-m.ox,-m.oy);l.setTransform(1,0,0,1,0,0);
+ const d=l.getImageData(0,0,w,h),D=d.data;for(let i=3;i<D.length;i+=4)D[i]=D[i]>112?255:0;q.putImageData(d,0,0);if(tn){q.globalCompositeOperation='source-atop';q.fillStyle=tn;q.fillRect(0,0,w,h);q.globalCompositeOperation='source-over'}c.ox=ox/r;c.oy=oy/r;c.r=r;return cache[key]=c}
 /* ledarstjärnan */
 const starS=()=>pic('stjarna',.062);
 /* ---- djungeln: paletter, lovverk och byggstenar till bakgrunderna ---- */
@@ -255,7 +257,6 @@ const world={
   for(const e of emo){const s=seats[e.i];if(!s.show||!s.on)continue;const z=szOf(s),a=min(1,e.l*9),b=e.ms-e.l<.12?.6:1,k=(a<1?.4+a*.75:1)*b,hop=e.l<.5?-abs(sin(e.l*12))*3:0;put(q,emoS(e.k),s.cx+22*z,s.cy-headOf(s.k,'idle')*z-1+hop,1,k,k)}
   for(const p of pops){const u=p.l/p.ms,a=min(1,p.l*10),k=a<1?.5+a*.7:p.l<.2?1.2-(p.l-.1)*2:1;if(u>.82&&(p.l*30|0)%2)continue;put(q,p.m,max(-WD/2+p.m.lw/2+2,min(WD/2-p.m.lw/2-2,p.x)),max(p.m.lh/2+1,p.y-18*(1-(1-u)**3)),1,k,k)}
   if(flashI>.03){q.globalAlpha=min(.85,flashI);R(q,-WD,-9,WD*2,H+20,flashC);q.globalAlpha=1}},
- perf(){},
  puff(c,r_){const D0=D;D=1;try{return spr('puff'+c+r_,r_*2+6,r_*2+6,r_+3,r_+3,q=>{blob(q,0,0,r_,r_*.92,ramp(c));blob(q,-r_*.3,-r_*.35,r_*.45,r_*.35,mix(c,'#ffffff',.3),{flat:1})})}finally{D=D0}},
  frame(){const D0=D;D=2;try{const o=mk(128,96),q=ctx(o);q.scale(2,2);const w=64,h=48;R(q,1,2,w-2,h-3,INK);R(q,2,1,w-4,h-2,INK);plank(q,2,2,w-4,8,3);plank(q,2,h-10,w-4,8,8);for(const x of[2,w-10]){q.save();q.translate(x+8,2);q.rotate(PI/2);plank(q,0,0,h-4,8,x+4);q.restore()}R(q,10,10,w-20,h-20,INK);R(q,11,11,w-22,h-22,'#fff8e4');R(q,11,11,w-22,1.5,'#e8cfa0');R(q,11,h-13,w-22,2,'#f0dcb0');for(const x of[6,w-6])for(const y of[6,h-6]){disc(q,x,y,3,INK);disc(q,x,y,2.4,'#c89038');disc(q,x-.5,y-.6,1.3,'#ffe89c')}return o.toDataURL()}finally{D=D0}},
  portraits(){return P8.map((c,k)=>{const o=mk(72,78),q=ctx(o),s=man(k,'idle',0,0,1,3*.62*(k==0||k==3?1.05:1));q.drawImage(s,36-s.ox*s.r+(k==0?6:0),78+[84,42,44,82,74,54,66,70][k]*1-s.oy*s.r);return o.toDataURL()})},
