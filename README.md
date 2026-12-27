@@ -44,10 +44,11 @@ Kommandot läser `src/` och `musik/` och skriver `button-bonkers.html`. Det krä
 | `src/juice.js` | Ljudeffekter, figurernas läten, slowmotion och reaktioner |
 | `src/konsol.js` | Konsolläget: tjänstens knappar, takt, mätning och knapptest |
 | `src/world.js` | All grafik, ritad på canvas, även rubrikerna |
-| `src/music.js` | Musiken, skriven som kod |
+| `musik/` | Låtarna, var de går runt och deras licens |
 | `src/data.js` | Frågor och andra texter |
 | `src/figs.js`, `src/bilder.js`, `src/miniatyrer.js` | Genererade bilder, ändra inte för hand |
 | `bilder/` | Originalbilderna |
+| `bildinstruktion/` | Beställning på springbilder till en bildgenerator, med posguide |
 | `verktyg/` | Skript som gör om originalbilderna |
 
 ### Byta bilder
@@ -66,9 +67,11 @@ node verktyg/miniatyrer.js             # alla, eller till exempel egg,bridge
 python3 build.py
 ```
 
-### Egen musik
+### Musik
 
-Lägg ljudfiler i `musik/` och bygg om. `meny`, `smyg` och `snabb` (till exempel `meny.mp3`) ersätter kodmusiken i menyn, äggspelet respektive de snabba spelen. En fil kan också ha en låts eget namn: `bro`, `flod`, `fall`, `bomb`, `klura` eller `seger`.
+Musiken är åtta färdiga låtar från FreePD av Kevin MacLeod och Bryan Teoh, fria enligt CC0. Titlar, kompositörer och källor står i `musik/LICENS.md`.
+
+Byt en låt genom att lägga en egen fil i `musik/` med samma namn (`mp3`, `ogg`, `wav` eller `m4a`), ta bort raden för den gamla i `musik/slingor.json` och bygga om. Namnen är `meny`, `smyg`, `bro`, `flod`, `fall`, `bomb`, `klura` och `seger`. En egen `meny` används också till `klura` och `seger`, och en fil som heter `snabb` används till alla fyra snabba spel. Tystnad i början och slutet klipps bort av sig själv.
 
 ## Testa
 

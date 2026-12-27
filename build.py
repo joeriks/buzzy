@@ -22,9 +22,11 @@ def b64(fil):
 
 
 def main():
-    # Egna låtar i musik/ ersätter kodmusiken, se README.
-    musik = {f.stem: f'data:{LJUD[f.suffix.lower()]};base64,{b64(f)}'
-             for f in sorted((ROT / 'musik').iterdir()) if f.suffix.lower() in LJUD}
+    # Låtar utan rad i slingor.json är egna filer. De går före den färdiga låten med samma namn, se README.
+    rader = json.loads((ROT / 'musik/slingor.json').read_text(encoding='utf-8'))
+    filer = sorted((f for f in (ROT / 'musik').iterdir() if f.suffix.lower() in LJUD), key=lambda f: f.name not in rader)
+    musik = {f.stem: f'data:{LJUD[f.suffix.lower()]};base64,{b64(f)}' for f in filer}
+    slingor = {f.stem: rader.get(f.name) for f in filer}
     delar = {
         'CSS': text('style.css'),
         'JERSEY': b64(SRC / 'fonts/j10.woff2'),
@@ -34,7 +36,7 @@ def main():
         'JUICE': text('juice.js'),
         'KONSOL': text('konsol.js'),
         'G5': text('games.js'),
-        'MUSIC': text('music.js') + '\nconst MUSIK=' + json.dumps(musik) + ';',
+        'MUSIC': 'const MUSIK=' + json.dumps(musik) + ',SLINGOR=' + json.dumps(slingor) + ';',
         'WORLD': text('world.js').replace('</script', '<\\/script'),
     }
     html = text('index.html')

@@ -1,16 +1,24 @@
 /* ---------- Musikspelare ---------- */
-const VOL={meny:.2,smyg:.24,bro:.2,flod:.22,fall:.2,bomb:.2,klura:.21,seger:.2},plats={};/* plats = var i låten vi var när den tystnade */
-/* Egna filer: musik/meny, musik/snabb, musik/smyg, eller en fil med låtens eget namn. Finns ingen fil spelas kodmusiken. */
-const GRUPP={bro:'snabb',flod:'snabb',fall:'snabb',bomb:'snabb',klura:'meny',seger:'meny'},filFor=k=>MUSIK[k]?k:MUSIK[GRUPP[k]]?GRUPP[k]:'';
-let mg=null,mBus=null,musV=store.get('musv',store.get('music',true)?2:0);const MUSV=['off','low','on'],nextMus=()=>{musV=(musV+2)%3;store.set('musv',musV);lab()};const filer={};
-/* Byter låt. Samma låt fortsätter utan avbrott, music() tonar ut. */
-function music(k){if(!ac)return;k=k&&(LANA[k]||k);const fil=k?filFor(k):'';if(k&&mg&&(mg.k==k||(fil&&mg.fil==fil))){mg.k=k;rate(1);mg.hot=0;return}if(!mBus){mBus=ac.createGain();const c=ac.createDynamicsCompressor();c.threshold.value=-12;c.ratio.value=3;c.attack.value=.012;mBus.connect(c).connect(ac.destination)}
- if(mg){const o=mg,g=o.m.u.gain,t=ac.currentTime;plats[o.k]=o.n;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.setTargetAtTime(0,t,.09);setTimeout(()=>{try{o.src?.stop()}catch{}o.m.ut.disconnect()},900);mg=null}
- if(!k||!LATAR[k])return;mg={k,n:(plats[k]||0)&~15,t:ac.currentTime+.09,rate:1,hot:0,m:Musik.chain(ac,mBus,VOL[k])};
- if(fil){const me=mg;me.fil=fil;(filer[fil]??=fetch(MUSIK[fil]).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).then(b=>Musik.slinga(ac,b))).then(({buf,gain})=>{if(mg!==me)return;const s=me.src=ac.createBufferSource(),g=ac.createGain();g.gain.value=0;g.gain.setTargetAtTime(gain*.7,ac.currentTime,.12);s.buffer=buf;s.loop=true;s.connect(g).connect(mBus);me.m.ut={disconnect(){g.disconnect()}};me.m.u={gain:g.gain};s.start()}).catch(()=>{me.fil=''})}}
+/* Låtarna är färdiga inspelningar i musik/, se musik/LICENS.md. LANA säger vilken låt ett spel lånar.
+   SLINGOR (från musik/slingor.json) är sekunderna som går runt. En fil utan rad där klipps av slinga(). */
+const VOL={meny:.62,smyg:.7,klura:.62,seger:.75},VOL0=.68,LANA={skutt:'flod',orm:'bro',kupp:'smyg',skog:'smyg',fraga:'klura',skvaller:'klura',bygge:'meny',virrvarr:'bomb'};
+/* En egen fil saknar rad i SLINGOR. Egna meny och snabb används i hela sin grupp. */
+const GRUPP={bro:'snabb',flod:'snabb',fall:'snabb',bomb:'snabb',klura:'meny',seger:'meny'},filFor=k=>{const g=GRUPP[k];return MUSIK[g]&&!SLINGOR[g]&&SLINGOR[k]?g:MUSIK[k]?k:''};
+let mg=null,mBus=null,musV=store.get('musv',store.get('music',true)?2:0);const MUSV=['off','low','on'],nextMus=()=>{musV=(musV+2)%3;store.set('musv',musV);lab()};
+const plats={};/* var i låten vi var när den tystnade, i sekunder */
+/* Tar fram en låt. De två senaste ligger kvar avkodade, resten släpps för att spara minne. */
+const filer=new Map(),hamta=fil=>{let f=filer.get(fil);filer.delete(fil);f??=fetch(MUSIK[fil]).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).then(b=>SLINGOR[fil]?{buf:b,a:SLINGOR[fil][0],z:SLINGOR[fil][1],gain:1}:slinga(b));filer.set(fil,f);for(const k of filer.keys())if(filer.size>2&&k!=mg?.fil)filer.delete(k);return f};
+/* Avkodar spelets låt i förväg, medan titelkortet visas. Låten är den som spelets play() ber om. */
+const forbered=g=>{const k=/music\('(\w+)'\)/.exec(g.play)?.[1],fil=k&&filFor(LANA[k]||k);if(ac&&musV&&fil)hamta(fil).catch(()=>{})};
+/* Egna filer: klipper bort tystnad och uttoning, jämnar nivån och tonar ihop slut med början. */
+function slinga(b){const sr=b.sampleRate,w=sr/4|0,n=b.length/w|0,x=b.getChannelData(0),R=[];for(let i=0;i<n;i++){let s=0;for(let j=i*w;j<(i+1)*w;j+=4)s+=x[j]*x[j];R.push(Math.sqrt(s*4/w))}const md=[...R].sort((a,b)=>a-b)[n>>1]||.1;let a=0,z=n-1;while(a<z&&R[a]<md*.3)a++;while(z>a&&R[z]<md*.55)z--;const i0=a*w,i1=(z+1)*w,f=Math.min(sr*2,(i1-i0)/8|0),L=i1-i0-f,o=ac.createBuffer(b.numberOfChannels,L,sr);for(let ch=0;ch<b.numberOfChannels;ch++){const s=b.getChannelData(ch),d=o.getChannelData(ch);d.set(s.subarray(i0,i0+L));for(let i=0;i<f;i++){const u=i/f;d[i]=s[i0+i]*Math.sin(u*Math.PI/2)+s[i0+L+i]*Math.cos(u*Math.PI/2)}}return{buf:o,a:0,z:L/sr,gain:Math.min(3,.1/md)}}
+/* Byter låt. Samma låt fortsätter utan avbrott, music() tonar ut. Finalen börjar alltid från början. */
+function music(k){if(!ac)return;k=k&&(LANA[k]||k);const fil=k?filFor(k):'';if(mg&&fil&&mg.fil==fil){rate(1);mg.hot=0;return}if(!mBus){mBus=ac.createGain();const c=ac.createDynamicsCompressor();c.threshold.value=-12;c.ratio.value=3;c.attack.value=.012;mBus.connect(c).connect(ac.destination)}
+ if(mg){const{src,g,fil,pos}=mg,t=ac.currentTime;if(src){plats[fil]=pos;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.setTargetAtTime(0,t,.09);setTimeout(()=>{src.stop();g.disconnect()},900)}mg=null}
+ if(!fil)return;const me=mg={k,fil,pos:k=='seger'?0:plats[fil]||0,t:0,rate:1,hot:0};
+ hamta(fil).then(({buf,a,z,gain})=>{if(mg!==me)return;const s=ac.createBufferSource(),g=ac.createGain(),t=ac.currentTime;s.buffer=buf;s.loop=true;s.loopStart=a;s.loopEnd=z;g.gain.value=0;g.gain.setTargetAtTime(gain*(VOL[k]||VOL0),t,me.pos?.25:.03);s.connect(g).connect(mBus);s.start(0,me.pos);Object.assign(me,{src:s,g,a,z,t})}).catch(()=>{if(mg===me)mg=null})}
 const rate=r=>{if(mg)mg.rate=r},hurry=left=>{if(mg&&left<10000&&!mg.hot){mg.hot=1;mg.rate=1.05;S.tick()}};
-setInterval(()=>{if(!ac||!mBus)return;const off=paused||!sound||!musV,now=ac.currentTime;mBus.gain.setTargetAtTime(off?0:(musV==1?.45:1)*(window.speechSynthesis?.speaking?.42:1),now,off?.02:.12);if(!mg)return;if(mg.src)mg.src.playbackRate.value=off?0:mg.hot?1.05:1;if(off||mg.fil){mg.t=now+.06;return}
- if(mg.t<now)mg.t=now+.02;while(mg.t<now+.24){const st=60/(LATAR[mg.k].b*mg.rate)/4;Musik.step(mg.m,mg.k,mg.n,mg.t+Musik.swing(mg.k,mg.n,st),st);mg.t+=st;mg.n++}},40);
+setInterval(()=>{if(!ac||!mBus)return;const off=paused||!sound||!musV,now=ac.currentTime;mBus.gain.setTargetAtTime(off?0:(musV==1?.45:1)*(window.speechSynthesis?.speaking?.42:1),now,off?.02:.12);if(!mg?.src)return;const p=mg.src.playbackRate;mg.pos+=(now-mg.t)*p.value;mg.t=now;if(mg.pos>=mg.z)mg.pos-=mg.z-mg.a;p.value=off?0:mg.rate},40);
 
 /* ---------- Demo, provrunda och påminnelser ---------- */
 let mode='',tried=new Set(),miss={},skip=null,capT='';
