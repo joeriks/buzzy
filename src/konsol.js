@@ -41,7 +41,7 @@ function knappTest(i,b,pa){const e=$('#ktest');if(!e){if(konsol&&pa&&b=='y'&&!to
 
 /* ---- Uppvärmning ---- Figurer och föremål räknas fram första gången de syns. Här görs det innan spelet börjar. */
 const SCENER=['studio','quiz','vote','storm','bomb','mole','memo','mix','mines','twos','snake','tower','clock','safe','run','egg','chute','log','bridge','final'];
-function stallIn(n){const s=W.set(n,{goal:3}),a=[0,1,2,3];try{if(n=='bomb'){s.color('o');s.hold(0)}s.start?.(a);if(n=='egg'){s.look('up');a.forEach(i=>s.w[i]={f:.3,go:1,back:0,sp:1,egg:1})}s.board?.(a);s.jump?.(a)}catch{}return s}
+function stallIn(n){const s=W.set(n,{goal:3}),a=[0,1,2,3];try{if(n=='bomb'){s.color('o');s.hold(0)}if(n=='run'){s.start(4);W.run.start(a);a.forEach(i=>W.run.pos(i,.3+i*.15))}else s.start?.(a);if(n=='egg'){s.look('up');a.forEach(i=>s.w[i]={f:.3,go:1,back:0,sp:1,egg:1})}s.board?.(a);s.jump?.(a)}catch{}return s}
 async function varm(){const m=$('#msg'),L=['','happy','sad'];matare.tyst=true;homeAt=Infinity;
  for(let j=0;j<SCENER.length;j++){m.textContent=`Loading ${Math.round(j/SCENER.length*100)} %`;await new Promise(r=>setTimeout(r));
   for(const k of[0,4]){W.seatSet([0,1,2,3].map(i=>({show:true,on:true,ch:i+k,lead:i==0})));W.home();stallIn(SCENER[j]);L.forEach((l,x)=>{for(let i=0;i<4;i++)W.mood(i,l);try{for(let f=0;f<3;f++){W.update(120,performance.now()+x*400+f*130);W.render()}}catch{}})}}

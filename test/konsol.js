@@ -24,6 +24,8 @@ let fel=0;const koll=(n,ok,x='')=>{console.log(ok?'ok  ':'FEL ',n,x);if(!ok)fel+
   await tryck(1,'r');koll('rött fortsätter',await till('!paused',2000));
   skriv([3,'r',1]);await vila(100);await p.evaluate('hid.lost(buzz)');koll('tappad kontroll pausar och släpper knappar',await p.evaluate('paused&&!nere.some(n=>Object.keys(n).length)'));skriv([3,'r',0]);await p.evaluate('hid.found(buzz)');await vila(1400);
   await tryck(1,'y');await vila(600);await tryck(1,'y');koll('till startmenyn',await till('!token',3000));await vila(900);await tryck(2,'r');koll('ny omgång',await till('inLobby',3000));
+  await p.evaluate(()=>W.set('title',{fresh:1}));koll('löpbanan ställs in för fyra',await p.evaluate(()=>{stallIn('run');W.update(16,performance.now());W.render();return [0,1,2,3].every(i=>Number.isFinite(W.seat(i).y))}));
+  skriv([2,'g',1]);await vila(100);await p.reload();koll('knapp som hålls nere vid anslutning syns',await till('buzzLage=="ansluten"&&!!nere[2].g',60000));skriv([2,'g',0]);koll('och släpps',await till('!nere[2].g',2000));
   koll('inga sidfel',!err.length,err.join(' | '));koll('ingen trafik utanför datorn',!natet.length,natet.join());
   const f=await fetch(`http://127.0.0.1:${PORT}/lampor`,{method:'POST',headers:{Origin:'http://annan.example'},body:'{"lampor":[1,1,1,1]}'});koll('andra webbplatser nekas',f.status==403)
  }finally{await b.close();s.kill();fs.closeSync(fd);fs.rmSync(tmp,{recursive:true})}process.exit(fel?1:0)})()

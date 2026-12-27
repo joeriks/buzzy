@@ -66,14 +66,24 @@ class Buzz(threading.Thread):
 
     def skicka(self, data):
         with self.las:
-            for k in self.lyssnare:
-                k.put(data)
+            self.skicka_last(data)
+
+    def skicka_last(self, data):
+        for k in self.lyssnare:
+            k.put(data)
+
+    @staticmethod
+    def handelse(kod, ner):
+        spelare, farg = KNAPPAR[kod]
+        return {'player': spelare, 'button': farg, 'pressed': ner}
 
     def anslut(self):
         k = queue.Queue()
         with self.las:
             self.lyssnare.add(k)
             k.put({'enhet': self.lage})
+            if self.nere:  # en sida som ansluter igen får veta vad som redan hålls nere
+                k.put({'knappar': [self.handelse(kod, True) for kod in self.nere]})
         return k
 
     def koppla_ner(self, k):
@@ -106,7 +116,8 @@ class Buzz(threading.Thread):
                         pass  # sladden drogs ur
                     finally:
                         os.close(fd)
-                        self.nere.clear()
+                        with self.las:
+                            self.nere.clear()
                         self.satt('saknas')
             time.sleep(1)
 
@@ -148,13 +159,12 @@ class Buzz(threading.Thread):
         self.verkstall([(k, False) for k in self.nere - nya] + [(k, True) for k in nya - self.nere])
 
     def verkstall(self, samling):
-        ut = []
-        for kod, ner in samling:
-            (self.nere.add if ner else self.nere.discard)(kod)
-            spelare, farg = KNAPPAR[kod]
-            ut.append({'player': spelare, 'button': farg, 'pressed': ner})
-        if ut:
-            self.skicka({'knappar': ut})
+        if not samling:
+            return
+        with self.las:  # läget och händelsen ändras ihop, så att en ny sida inte får samma tryck två gånger
+            for kod, ner in samling:
+                (self.nere.add if ner else self.nere.discard)(kod)
+            self.skicka_last({'knappar': [self.handelse(kod, ner) for kod, ner in samling]})
 
     @staticmethod
     def lampor(l):
