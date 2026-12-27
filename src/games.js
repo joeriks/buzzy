@@ -17,7 +17,7 @@ async play(){const v=zero(),a=act(),ids=a.map(p=>p.i),T=mode=='demo'?9600:75000,
     const h=!q.stun&&!!held[i].r;if(h!=q.go){q.go=h;q.sp=h?.13:0;W.kick(i,h?.07:-.1);if(h){co.good(i,t);if(!names)note(i)}else{burst(...W.px(i,'desk'),3,{v:70,g:-20,life:.35,size:12,k:'c',c:['#fff2cc','#e0c088']});if(!q.stun&&q.f>.12&&(st=='up'?t-upAt<330:st=='warn'&&until-t<170)&&mode!='demo'){W.popAt(i,'Phew!','b',2);W.emote(i,'sweat')}}}
     if(!h)continue;
     if(st=='up'&&t-upAt>330){q.go=false;q.back=1;q.bf=q.f;q.hit=1;q.stun=1e9;stat(i,'peck');W.popAt(i,'Caught!','hot',3,1200);mood(i,'sad');co.bad(i);co.bad(i);S.bonk();S.bad();talk(i,-1);laugh(i);shake();stop_(110);burst(...W.px(i,'body'),14,{v:330,life:.6,size:14,k:'c',c:['#fff','#ffd02e','#ff3a2a']});continue}
-    q.sp=Math.min(.27,q.sp+dt*.05);q.f+=q.sp*dt;if((q.puff=(q.puff||0)+dt)>.22){q.puff=0;burst(...W.px(i,'desk'),1,{v:50,g:-40,life:.35,size:12,k:'c',c:['#fff2cc','#e0c088']})}
+    q.sp=Math.min(.27,q.sp+dt*.05);q.f+=q.sp*dt;
     if(q.f>=1){q.f=1;q.go=false;q.back=1;q.bf=1;q.hit=0;q.gold=sc.gold;q.egg+=sc.gold?2:1;v[i]=q.egg*100;stat(i,'eggs',sc.gold?2:1);W.popAt(i,sc.gold?'+2':'+1','gld',sc.gold?6:4,1100);if(sc.gold){sc.gold=0;goldAt=t+rnd(14000,20000);S.fan()}q.stun=1e9;S.coin(q.egg*2);talk(i,1);cheer(i,24);co.good(i,t);if(q.egg==WIN-1&&!mp&&!mode)mp=1;if(q.egg>=WIN&&!mode){slow(700,.35);closeUp(i,1.55,1500);done()}}}
    co.tick(t,i=>w[i].back||w[i].stun?null:st=='down'?held[i].r?null:['r','Hold!']:held[i].r?['x','Let go!']:null);
    if(mode=='demo'){cap(t,[[0,'r','Hold RED to sneak'],[2900,'x','She wakes up … let go!'],[4200,'','Moved? Back to start!'],[6500,'','First to 3 eggs wins!']])}if(tryOver(t))done()},
