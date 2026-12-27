@@ -381,7 +381,7 @@ const cartH=(id,x='')=>`<div class="tc">${pics(id)}<div>${bigImg(G[id].name,5,'g
 async function count(id){for(const n of[3,2,1]){W.camTo('std');how('');$('#c3').innerHTML=`<div class="pop">${bigImg(''+n,11,'hot')}</div>`;S.count(n);await sleep(620)}P.forEach(p=>p.seen=false);
  $('#cnt').innerHTML=`<div class="pop">${bigImg('GO!',13,'go')}</div>`;S.go();setTimeout(()=>$('#cnt').innerHTML='',750)}
 /* Ett huvudspel visas först av figurerna själva, sedan får alla prova utan poäng. Nästa gång räcker en påminnelse. */
-async function intro(id){clean();music();useG(id);const g=G[id],me=hum().map(p=>p.i).join();document.body.dataset.game=id;
+async function intro(id){clean();music();useG(id);const g=G[id];forbered(g);const me=hum().map(p=>p.i).join();document.body.dataset.game=id;
  if(BEST.includes(id)&&taught[id]!==me){try{
    await shut(cartH(id));say(g.name+'!');await sleep(1500);mode='demo';document.body.className='demo';capT='';const runs=new Set(phases);
    how('<div class="ttl"><b>Watch!</b><span class="cp"></span></div><small class="sk">'+key('r')+' Skip</small>',id=='bomb'?'low':'');

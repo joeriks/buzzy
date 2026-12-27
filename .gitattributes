@@ -6,3 +6,4 @@
 button-bonkers.html -diff linguist-generated
 src/figs.js -diff linguist-generated
 src/bilder.js -diff linguist-generated
+*.ogg binary
