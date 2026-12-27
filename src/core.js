@@ -1,16 +1,16 @@
 /* ---------- Musikspelare ---------- */
-const VOL={meny:.2,smyg:.24,bro:.2,flod:.22,fall:.2,bomb:.2,klura:.21,seger:.2};
+const VOL={meny:.2,smyg:.24,bro:.2,flod:.22,fall:.2,bomb:.2,klura:.21,seger:.2},plats={};/* plats = var i låten vi var när den tystnade */
 /* Egna filer: musik/meny, musik/snabb, musik/smyg, eller en fil med låtens eget namn. Finns ingen fil spelas kodmusiken. */
 const GRUPP={bro:'snabb',flod:'snabb',fall:'snabb',bomb:'snabb',klura:'meny',seger:'meny'},filFor=k=>MUSIK[k]?k:MUSIK[GRUPP[k]]?GRUPP[k]:'';
-let mg=null,mBus=null,musicOn=store.get('music',true);const filer={};
+let mg=null,mBus=null,musV=store.get('musv',store.get('music',true)?2:0);const MUSV=['off','low','on'],nextMus=()=>{musV=(musV+2)%3;store.set('musv',musV);lab()};const filer={};
 /* Byter låt. Samma låt fortsätter utan avbrott, music() tonar ut. */
 function music(k){if(!ac)return;k=k&&(LANA[k]||k);const fil=k?filFor(k):'';if(k&&mg&&(mg.k==k||(fil&&mg.fil==fil))){mg.k=k;rate(1);mg.hot=0;return}if(!mBus){mBus=ac.createGain();const c=ac.createDynamicsCompressor();c.threshold.value=-12;c.ratio.value=3;c.attack.value=.012;mBus.connect(c).connect(ac.destination)}
- if(mg){const o=mg,g=o.m.u.gain,t=ac.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.setTargetAtTime(0,t,.09);setTimeout(()=>{try{o.src?.stop()}catch{}o.m.ut.disconnect()},900);mg=null}
- if(!k||!LATAR[k])return;mg={k,n:0,t:ac.currentTime+.09,rate:1,up:0,hot:0,m:Musik.chain(ac,mBus,VOL[k])};
+ if(mg){const o=mg,g=o.m.u.gain,t=ac.currentTime;plats[o.k]=o.n;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.setTargetAtTime(0,t,.09);setTimeout(()=>{try{o.src?.stop()}catch{}o.m.ut.disconnect()},900);mg=null}
+ if(!k||!LATAR[k])return;mg={k,n:(plats[k]||0)&~15,t:ac.currentTime+.09,rate:1,hot:0,m:Musik.chain(ac,mBus,VOL[k])};
  if(fil){const me=mg;me.fil=fil;(filer[fil]??=fetch(MUSIK[fil]).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b)).then(b=>Musik.slinga(ac,b))).then(({buf,gain})=>{if(mg!==me)return;const s=me.src=ac.createBufferSource(),g=ac.createGain();g.gain.value=0;g.gain.setTargetAtTime(gain*.7,ac.currentTime,.12);s.buffer=buf;s.loop=true;s.connect(g).connect(mBus);me.m.ut={disconnect(){g.disconnect()}};me.m.u={gain:g.gain};s.start()}).catch(()=>{me.fil=''})}}
-const rate=r=>{if(mg)mg.rate=r},hurry=left=>{if(mg&&left<10000&&!mg.hot){mg.hot=1;mg.rate=1.15;S.tick();tone(880,.12,'square',.08,.1)}};
-setInterval(()=>{if(!ac||!mBus)return;const off=paused||!sound||!musicOn,now=ac.currentTime;mBus.gain.setTargetAtTime(off?0:window.speechSynthesis?.speaking?.42:1,now,off?.02:.12);if(!mg)return;if(mg.src)mg.src.playbackRate.value=off?0:mg.hot?1.05:1;if(off||mg.fil){mg.t=now+.06;return}
- if(mg.t<now)mg.t=now+.02;while(mg.t<now+.24){const st=60/(LATAR[mg.k].b*mg.rate)/4;if(mg.n%16==0)mg.up=mg.hot?1:0;Musik.step(mg.m,mg.k,mg.n,mg.t+Musik.swing(mg.k,mg.n,st),st,mg.up,mg.hot);mg.t+=st;mg.n++}},40);
+const rate=r=>{if(mg)mg.rate=r},hurry=left=>{if(mg&&left<10000&&!mg.hot){mg.hot=1;mg.rate=1.05;S.tick()}};
+setInterval(()=>{if(!ac||!mBus)return;const off=paused||!sound||!musV,now=ac.currentTime;mBus.gain.setTargetAtTime(off?0:(musV==1?.45:1)*(window.speechSynthesis?.speaking?.42:1),now,off?.02:.12);if(!mg)return;if(mg.src)mg.src.playbackRate.value=off?0:mg.hot?1.05:1;if(off||mg.fil){mg.t=now+.06;return}
+ if(mg.t<now)mg.t=now+.02;while(mg.t<now+.24){const st=60/(LATAR[mg.k].b*mg.rate)/4;Musik.step(mg.m,mg.k,mg.n,mg.t+Musik.swing(mg.k,mg.n,st),st);mg.t+=st;mg.n++}},40);
 
 /* ---------- Demo, provrunda och påminnelser ---------- */
 let mode='',tried=new Set(),miss={},skip=null,capT='';
@@ -24,7 +24,7 @@ let useK=['','','',''],rowK='',dirK={};
 function use(k,i,dir={}){dirK=dir;useK=P.map(p=>i==null||p.i==i?k:'');keyRow()}
 /* I spel med riktningar står pilen bredvid bokstaven. */
 const DIR={Up:'▲',Jump:'▲',Down:'▼',Duck:'▼',Left:'◀',Right:'▶'},useG=id=>use(G[id].keys.map(k=>k[0]).join(''),null,Object.fromEntries(G[id].keys.map(([k,t])=>[k,DIR[t.split(' ')[0]]]).filter(x=>x[1])));
-function keyRow(){const vis=!token?[]:P.filter(p=>viaKb(p.i)&&(inLobby&&!hid.dev||p.on&&!p.bot)),lit=i=>paused?'ry':useK[i],pad=vis.length?18:0;
+function keyRow(){const vis=!token?[]:P.filter(p=>viaKb(p.i)&&(inLobby&&!hid.dev||p.on&&!p.bot)),lit=i=>paused?(quitAsk?'ry':P.some(p=>p.bot)?'ryob':'ryo'):useK[i],pad=vis.length?18:0;
  if(W.pad!=pad){W.pad=pad;W.resize();fit()}
  const sig=vis.map(p=>[p.i,p.on&&!p.bot?p.ch:'-',lit(p.i),W.seatX(p.i)|0]).join('|')+(paused?'':Object.keys(dirK).join(''));if(sig==rowK)return;rowK=sig;
  $('#keys').hidden=!pad;$('#keys').innerHTML=vis.map(p=>`<div data-i="${p.i}" class="${!paused&&Object.keys(dirK).length?'dir':''}" style="left:${W.seatX(p.i)}px">${p.on&&!p.bot?face(p):''}${[...KO].map(c=>`<i class="key ${c} k${lit(p.i).includes(c)&&(p.on&&!p.bot||c=='r')?'':' un'}">${letter(p.i,c)}${!paused&&dirK[c]?`<s>${dirK[c]}</s>`:''}</i>`).join('')}</div>`).join('')}

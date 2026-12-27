@@ -1,52 +1,55 @@
-/* Button Bonkers musik: åtta egna låtar skrivna som noter och spelade av små instrument som byggs i kod:
-   knäppta strängar, marimba, flöjt, dragspel, blås, stråkar, kontrabas och trummor, i ett rum med efterklang.
+/* Button Bonkers musik: åtta egna låtar skrivna som noter och spelade av små instrument som byggs i kod.
+   Musiken ska ligga i bakgrunden: lugna tempon, mjuka klanger (elpiano, marimba, plockad ukulele, pizzicato),
+   och melodin är med i ungefär vart tredje led. Emellan spelar bara kompet.
    Varje låt har delarna A och B på åtta takter. En takt är åtta åttondelar: ton, "-" håller kvar, "." är paus.
-   arr = uppbyggnaden. Varje led är del:lager. Lager: l melodi, L melodi med stämma, k komp, m motstämma, p matta,
-   b bas, t lätta trummor, T fulla trummor. Första ledet är ett intro som bara spelas en gång.
-   Egen inspelning: lägg musik/<låt>.mp3 bredvid make.py. meny, snabb och smyg räcker till hela spelet. */
+   arr = uppbyggnaden. Varje led är del:lager. Lager: l melodi, k komp, m små toner i luckorna, p matta,
+   b bas, t lätta trummor, T fler trummor. Första ledet är ett intro som bara spelas en gång.
+   En låt som kommer tillbaka fortsätter där den slutade, se music() i core.js.
+   Egen inspelning: lägg musik/<låt>.mp3 bredvid build.py. meny, snabb och smyg räcker till hela spelet. */
 const LATAR={
-meny:{b:112,sw:.6,lead:['vissla','marimba'],mot:'marimba',bas:'hopp',komp:'uke',slag:'strand',arr:'A:kt A:lkb A:lkbmt B:LkbpT A:LkbmT B:LkbpmT A:lkbt',
- A:['F|Dm|Bb|C|F|Dm|Gm,C|F','C5 . F5 . A5 - G5 F5|D5 . F5 . D5 - . .|Bb4 . D5 . F5 - E5 D5|C5 - - . G4 . C5 .|C5 . F5 . A5 - G5 F5|D5 . F5 . A5 - . .|Bb5 - A5 G5 E5 - C5 D5|F5 - - . . . . .'],
- B:['Bb|C|Am|Dm|Bb|C|F|C','D5 F5 . Bb5 . A5 G5 F5|E5 G5 . C6 - . . .|C5 E5 . A5 . G5 F5 E5|F5 - D5 - A4 . . .|D5 F5 . Bb5 . A5 G5 F5|E5 G5 . C6 - Bb5 G5 .|A5 - F5 - C5 - F5 -|G5 - - - . . . .']},
-smyg:{b:102,sw:.64,lead:['klar','pizz'],mot:'pizz',bas:'gang',komp:'smyg',slag:'smyg',arr:'A:bt A:lbt A:lbkt B:Lbkpt A:lbkmt B:LbkpmT A:lbt',
- A:['Am|Am|F|E|Am|Am|F,E|Am','A4 . B4 . C5 . . E5|. D#5 E5 . . . . .|A4 . C5 . F5 . . A5|. G#5 . E5 . . . .|A4 . B4 . C5 . . E5|. D#5 E5 . A5 . . .|F5 E5 D5 C5 B4 . G#4 .|A4 . . . A4 . . .'],
- B:['Dm|Am|B7|E|Dm|Am|B7,E|Am','D5 - F5 . A5 - F5 .|C5 - E5 . A5 - . .|B4 - D#5 . F#5 - A5 .|G#5 - . E5 . . . .|D5 - F5 . A5 - F5 .|E5 . C5 . A4 - . .|B4 C5 D#5 F#5 E5 . G#5 .|A5 . . . . . . .']},
-bro:{b:140,sw:.5,lead:['twang','blas'],mot:'orgel',bas:'driv',komp:'stot',slag:'surf',arr:'A:bT A:lbkT A:lbkmT B:LbkpT A:LbkmT B:LbkpmT A:lbT',
- A:['Em|Em|G|A|Em|Em|C,D|Em','E5 . . E5 G5 . A5 .|B5 - . A5 G5 . E5 .|D5 . . D5 G5 . B5 .|A5 - . G5 E5 . C#5 .|E5 . . E5 G5 . A5 .|B5 - . D6 B5 . A5 .|G5 . E5 . F#5 . D5 .|E5 - - . . . . .'],
- B:['C|D|Em|Em|C|D|B|B','E5 - - G5 - - E5 -|F#5 - - A5 - - F#5 -|G5 - B5 - E6 - D6 B5|B5 - . . . . . .|E5 - - G5 - - C6 -|A5 - - F#5 - - D5 -|D#5 - F#5 - B5 - A5 -|F#5 - - - B4 . . .']},
-flod:{b:130,sw:.53,lead:['fiol','vissla'],mot:'marimba',bas:'hopp',komp:'banjo',slag:'tag',arr:'A:kt A:lkbt A:LkbT B:lkbpT A:LkbmT B:LkbpmT A:lkbT',
- A:['D|G|D|A|D|G|D,A|D','F#5 . A5 . F#5 E5 D5 .|G5 - B5 - G5 . D5 .|F#5 . A5 . F#5 E5 D5 .|E5 - - . A4 . . .|F#5 . A5 . F#5 E5 D5 .|G5 - B5 - D6 . B5 .|A5 . F#5 . E5 . C#5 .|D5 - - . . . . .'],
- B:['Bm|G|D|A|Bm|G|A|A','B5 - A5 F#5 D5 . F#5 .|G5 - F#5 D5 B4 . . .|A5 - F#5 D5 A4 . D5 .|E5 - C#5 - A4 . . .|B5 - A5 F#5 D5 . F#5 .|G5 - B5 - D6 - B5 -|C#6 - A5 - E5 - A5 -|A5 - - - . . . .']},
-fall:{b:148,sw:.5,lead:['blas','fiol'],mot:'marimba',bas:'driv',komp:'arp',slag:'rock',arr:'A:kbt A:lkbpT B:LkbpT A:LkbpmT B:LkbpmT',
- A:['D|A|Bm|G|D|A|G,A|D','D5 - - A5 - - F#5 -|E5 - - C#5 - - A4 -|D5 - - F#5 - - B5 -|A5 - G5 - D5 - . .|D5 - - A5 - - D6 -|C#6 - - A5 - - E5 -|G5 - B5 - A5 - C#6 -|D6 - - - - - . .'],
- B:['G|A|F#m|Bm|G|A|D|A','B5 . B5 . A5 G5 . .|C#6 . C#6 . B5 A5 . .|A5 . F#5 . C#5 . F#5 .|D5 - F#5 - B5 - . .|B5 . B5 . A5 G5 . B5|C#6 . A5 . E5 . A5 .|F#5 - A5 - D6 - A5 -|E5 - - - . . . .']},
-bomb:{b:138,sw:.5,lead:['spel','klar'],mot:'fiol',bas:'hopp',komp:'bak',slag:'jakt',arr:'A:kbt A:lkbt A:LkbT B:LkbpT A:LkbmT B:LkbpmT',
- A:['Am|Am|E|Am|Dm|Am|E|Am','A4 C5 B4 C5 E5 . E5 .|F5 E5 D#5 E5 C5 . . .|B4 D5 C5 D5 G#5 . G#5 .|A5 G#5 F5 E5 C5 . . .|D5 F5 E5 F5 A5 . A5 .|C6 B5 A5 G#5 A5 . E5 .|D5 . B4 . G#4 . B4 .|A4 . E5 . A5 . . .'],
- B:['F|G|C|E|F|G|Am|E','A5 - - C6 A5 . F5 .|B5 - - D6 B5 . G5 .|G5 . E5 . C5 . E5 .|G#5 - B5 - E5 . . .|A5 - - C6 A5 . F5 .|B5 - G5 - D5 . G5 .|C6 . A5 . E5 . C5 .|B4 . E5 . G#5 . B5 .']},
-klura:{b:98,sw:.55,lead:['flojt','klar'],mot:'marimba',bas:'bossa',komp:'elp',slag:'bossa',arr:'A:kb A:lkbt A:lkbpt B:lkbpt A:LkbmpT B:LkbpT',
- A:['Fmaj7|Dm7|Bbmaj7|C7|Fmaj7|Dm7|Bbmaj7|C7','A4 - C5 - E5 - - C5|D5 - - - A4 . C5 .|D5 - F5 - A5 - - F5|G5 - - E5 C5 . . .|A4 - C5 - E5 - C5 -|F5 - - D5 A4 . . .|Bb4 - D5 - F5 - D5 -|C5 - - - . . . .'],
- B:['Gm7|C7|Am7|Dm7|Gm7|C7|Fmaj7|F','Bb4 D5 F5 - D5 - . .|E5 - C5 - G4 . . .|C5 E5 G5 - E5 - . .|F5 - D5 - A4 . . .|Bb4 D5 F5 - G5 - F5 .|E5 - G5 - C5 . . .|A4 - C5 - F5 - E5 -|C5 - - - . . . .']},
-seger:{b:124,sw:.5,lead:['blas','vissla'],mot:'marimba',bas:'hopp',komp:'uke',slag:'rock',arr:'A:LkbpT B:LkbpmT A:LkbpmT B:LkbpT',
- A:['C|G|Am|F|C|G|F,G|C','C5 . C5 C5 E5 - G5 -|B4 . D5 . G5 - F5 D5|E5 . E5 E5 A5 - E5 -|F5 - A5 - C6 . A5 .|G5 . E5 . C5 . E5 G5|D5 . G5 . B5 . G5 .|A5 - F5 - B5 - G5 -|C6 - - - G5 . E5 .'],
- B:['Am|Em|F|C|Dm|Am|F|G','E5 - C5 . A4 . C5 .|G5 - E5 . B4 . . .|A5 - F5 . C5 . F5 .|G5 - - E5 C5 . . .|F5 - D5 . A4 . D5 .|E5 - C5 . A4 . . .|A5 . F5 . C5 . A5 .|B5 - G5 - D5 . G5 .']}
+meny:{b:94,sw:.58,lead:['marimba','elp'],mot:'elp',bas:'bossa',komp:'plock',slag:'strand',arr:'A:k A:kb A:kbt A:lkbt B:kbtp A:kbtm B:lkbtp A:kbt B:kbm',
+ A:['Fmaj7|Dm7|Gm7|C7|Fmaj7|Dm7|Gm7,C7|F6','A4 - C5 . . . D5 -|C5 - - - . . . .|Bb4 - D5 . . . F5 -|E5 - - - . . . .|A4 - C5 . . . D5 -|F5 - - - D5 - . .|D5 - C5 - Bb4 - G4 -|A4 - - - . . . .'],
+ B:['Bbmaj7|Am7|Gm7|C7|Bbmaj7|Am7|Gm7,C7|F6','D5 - - - F5 - D5 -|C5 - - - . . . .|Bb4 - - - D5 - Bb4 -|G4 - - - . . . .|D5 - - - F5 - A5 -|G5 - - - E5 - . .|D5 - C5 - Bb4 - G4 -|F4 - - - . . . .']},
+smyg:{b:90,sw:.62,lead:['pizz','marimba'],mot:'pizz',bas:'gang',komp:'smyg',slag:'smyg',arr:'A:b A:bt A:kbt A:lkbt B:kbt A:kbtm B:lkbtp A:bt',
+ A:['Am|Am|Dm|E7|Am|Am|Dm,E7|Am','A4 . C5 . . . B4 .|. . . . A4 . . .|D4 . F4 . . . E4 .|. . . . G#4 . . .|A4 . C5 . . . B4 .|. . . . E5 . . .|D5 . C5 . B4 . G#4 .|A4 . . . . . . .'],
+ B:['Dm7|Am7|Fmaj7|E7|Dm7|Am7|Fmaj7,E7|Am','F4 - A4 . . . . .|E4 - C5 . . . . .|A4 - C5 . . . E5 .|D5 - B4 . . . . .|F4 - A4 . . . D5 .|C5 - A4 . . . . .|A4 . C5 . B4 . G#4 .|A4 . . . . . . .']},
+bro:{b:112,sw:.52,lead:['marimba','elp'],mot:'marimba',bas:'puls',komp:'stot',slag:'trumma',arr:'A:bt A:kbt A:kbT A:lkbt B:kbtp A:kbTm B:lkbtp A:kbT B:kbtm',
+ A:['Em7|Em7|Cmaj7|D|Em7|Em7|Am7|Bm7','E4 . G4 . A4 - . .|B4 - - - . . . .|G4 . E4 . . . . .|F#4 - - - . . . .|E4 . G4 . A4 - . .|B4 - D5 - . . . .|C5 . A4 . . . . .|B4 - - - . . . .'],
+ B:['Cmaj7|D|Em7|Em7|Cmaj7|D|Am7|Bm7','E5 - - - D5 - . .|A4 - - - . . . .|B4 - - - G4 - . .|E4 - - - . . . .|E5 - - - G5 - . .|F#5 - - - . . . .|E5 - C5 - A4 - . .|B4 - - - . . . .']},
+flod:{b:108,sw:.55,lead:['marimba','elp'],mot:'uke',bas:'hopp',komp:'plock',slag:'tag',arr:'A:kb A:kbt A:kbt A:lkbt B:kbt A:kbTm B:lkbtp A:kbt B:kbTm',
+ A:['D|G|D|A|Bm7|G|Em7,A|D','F#4 . A4 . B4 - A4 .|. . . . D5 . . .|F#4 . A4 . B4 - A4 .|E4 - - - . . . .|D5 . B4 . A4 - F#4 .|G4 - B4 - . . . .|B4 . G4 . E4 . C#4 .|D4 - - - . . . .'],
+ B:['G|D|Em7|A|G|D|Em7,A|D','B4 - - - D5 - B4 -|A4 - - - . . . .|G4 - - - B4 - G4 -|E4 - - - . . . .|B4 - - - D5 - G5 -|F#5 - - - D5 - . .|E5 - D5 - C#5 - A4 -|D5 - - - . . . .']},
+fall:{b:100,sw:.5,lead:['elp','flojt'],mot:'elp',bas:'bossa',komp:'arp',slag:'luft',arr:'A:kp A:kbp A:kbpt A:lkbpt B:kbpt A:kbtm B:lkbpt',
+ A:['Dmaj7|Bm7|Gmaj7|A|Dmaj7|Bm7|Gmaj7|A','A4 - - - - - F#4 -|D5 - - - . . . .|B4 - - - - - G4 -|E5 - - - . . . .|A4 - - - - - F#4 -|D5 - - - F#5 - . .|E5 - - - D5 - B4 -|C#5 - - - . . . .'],
+ B:['Gmaj7|A|F#m7|Bm7|Gmaj7|A|D|D','D5 - - - B4 - . .|C#5 - - - E5 - . .|C#5 - - - A4 - . .|B4 - - - . . . .|D5 - - - G5 - . .|E5 - - - C#5 - . .|D5 - - - - - . .|. . . . . . . .']},
+bomb:{b:114,sw:.5,lead:['pizz','marimba'],mot:'pizz',bas:'puls',komp:'smyg',slag:'tick',arr:'A:bt A:kbt A:kbt A:lkbt B:kbtp A:kbTm B:lkbtp A:kbT',
+ A:['Am|Am|Dm|E7|Am|Am|Dm,E7|Am','A4 . E4 . A4 . B4 .|C5 . . . . . . .|D5 . A4 . D5 . E5 .|G#4 . . . . . . .|A4 . E4 . A4 . B4 .|C5 . . . E5 . . .|D5 . F5 . E5 . B4 .|A4 . . . . . . .'],
+ B:['Fmaj7|G|Em7|Am|Fmaj7|G|E7|E7','C5 - - - A4 - . .|D5 - - - B4 - . .|B4 - - - G4 - . .|A4 - - - . . . .|C5 - - - F5 - . .|D5 - - - G5 - . .|E5 - - - D5 - . .|B4 - - - . . . .']},
+klura:{b:82,sw:.56,lead:['elp','flojt'],mot:'marimba',bas:'bossa',komp:'elp',slag:'bossa',arr:'A:kb A:kb A:kbt A:lkbt B:kbt A:kbtm B:lkbtp A:kb',
+ A:['Fmaj7|Dm7|Bbmaj7|C7|Fmaj7|Dm7|Bbmaj7|C7','A4 - - - C5 - E5 -|D5 - - - . . . .|D5 - - - F5 - A4 -|G4 - - - . . . .|A4 - - - C5 - E5 -|F5 - - - D5 - . .|D5 - C5 - Bb4 - A4 -|G4 - - - . . . .'],
+ B:['Gm7|C7|Am7|Dm7|Gm7|C7|Fmaj7|F6','Bb4 - - - D5 - . .|C5 - - - . . . .|G4 - - - C5 - . .|A4 - - - . . . .|Bb4 - - - D5 - F5 -|E5 - - - C5 - . .|A4 - - - . . . .|. . . . . . . .']},
+seger:{b:108,sw:.55,lead:['marimba','elp'],mot:'elp',bas:'hopp',komp:'plock',slag:'fest',arr:'A:lkbt B:lkbtp A:kbTm B:kbtp A:lkbT B:kbt',
+ A:['C|Am7|F|G|C|Am7|F,G|C','E4 . G4 . C5 - . .|E5 - - - C5 - . .|A4 . C5 . F5 - . .|D5 - - - . . . .|E4 . G4 . C5 - . .|E5 - - - G5 - . .|F5 - E5 - D5 - B4 -|C5 - - - . . . .'],
+ B:['F|C|Dm7|Am7|F|C|Dm7,G|C','A4 - - - C5 - . .|G4 - - - . . . .|F4 - - - A4 - . .|E4 - - - . . . .|A4 - - - C5 - F5 -|E5 - - - C5 - . .|D5 - F5 - D5 - B4 -|C5 - - - . . . .']}
 };
 /* de mindre spelen lånar någon av låtarna */
 const LANA={skutt:'flod',orm:'bro',kupp:'smyg',skog:'smyg',fraga:'klura',skvaller:'klura',bygge:'meny',virrvarr:'bomb'};
 const Musik=(()=>{
 const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11},pc=s=>(PC[s[0]]+(s[1]=='#'?1:s[1]=='b'?-1:0)+12)%12,midi=s=>PC[s[0]]+(/#/.test(s)?1:/b/.test(s.slice(1))?-1:0)+12*(+s.at(-1)+1),hz=m=>440*2**((m-69)/12);
-const KVAL={'':[0,4,7],m:[0,3,7],7:[0,4,7,10],m7:[0,3,7,10],maj7:[0,4,7,11]};
+const KVAL={'':[0,4,7],m:[0,3,7],7:[0,4,7,10],m7:[0,3,7,10],maj7:[0,4,7,11],6:[0,4,7,9]};
 const chord=s=>{const n=/^[A-G][#b]?/.exec(s)[0],q=s.slice(n.length);return{r:pc(n),t:KVAL[q]}};
 /* trummor, 16 steg per takt: k bastrumma, s virvel, v vispar, h hihat, o öppen hihat, c klapp, n fingerknäpp, x maracas, w träblock, d/D bongo hög/låg. X = starkare */
 const SLAG={
- strand:{t:{x:'X.x.X.x.X.x.X.x.',d:'..x...x..x....x.',D:'x.......x..x....'},T:{k:'X.....x.X.......',c:'....X.......X...',x:'X.xxX.xxX.xxX.xx',d:'..x...x..x..x.x.',D:'x......xx..x....'}},
- smyg:{t:{n:'....X.......X...',k:'x...............',v:'x.....x.x.....x.'},T:{n:'....X.......X...',k:'X.....x.x.......',v:'x..xx.x.x..xx.x.',w:'..........x...x.'}},
- surf:{t:{k:'X.......X.......',h:'X.x.X.x.X.x.X.x.'},T:{k:'X.....x.X.x.....',s:'....X.x.....X...',h:'X.x.X.x.X.x.X.x.',x:'..x...x...x...x.'}},
- tag:{t:{v:'x.xxX.xxx.xxX.xx',k:'x.......x.......'},T:{v:'x.xxX.xxx.xxX.xx',k:'X...x...X...x...',s:'....X.......X...',w:'x..x..x...x.x...'}},
- rock:{t:{h:'X.x.X.x.X.x.X.x.',k:'X.......X.......'},T:{k:'X..x....X.x.....',s:'....X.......X..x',h:'X.x.X.x.X.x.X.x.',o:'..............x.'}},
- jakt:{t:{w:'X...x...X...x...',v:'..x...x...x...x.'},T:{k:'X...X...X...X...',s:'..x...x...x...X.',w:'X.x.x.x.X.x.x.x.',c:'............X...'}},
- bossa:{t:{x:'X.x.X.x.X.x.X.x.',w:'x.....x.....x...'},T:{k:'X.....x.X.....x.',w:'x.....x.....x...',x:'X.xxX.xxX.xxX.xx',v:'....x.......x...'}}};
+ strand:{t:{x:'X...x...X...x...',w:'............x...'},T:{x:'X...x...X...x...',k:'X.......x.......',n:'....x.......x...'}},
+ smyg:{t:{n:'....X.......X...',v:'x.......x.......'},T:{n:'....X.......X...',k:'x.......x.......',v:'x.....x.x.....x.'}},
+ trumma:{t:{k:'X.......x.......',D:'......x.......x.'},T:{k:'X.......x.......',D:'X.....x...x.....',d:'....x.......x...',x:'..x...x...x...x.'}},
+ tag:{t:{v:'x...X...x...X...'},T:{v:'x.x.X.x.x.x.X.x.',k:'X.......x.......'}},
+ luft:{t:{x:'x.......x.......',n:'............x...'},T:{x:'x...x...x...x...',k:'X...............'}},
+ tick:{t:{w:'x.......x.......',k:'X.......x.......'},T:{w:'x...x...x...x...',k:'X.......x.......',v:'....x.......x...'}},
+ fest:{t:{x:'X...x...X...x...',c:'....x.......x...'},T:{x:'X.x.x.x.X.x.x.x.',c:'....x.......x...',k:'X.......X.......'}},
+ bossa:{t:{x:'x...x...x...x...',w:'x.....x.........'},T:{x:'x...x...x...x...',w:'x.....x.....x...',k:'X.......x.......'}}};
 /* bas: [steg, ackordton (0 grund, 1 ters, 2 kvint, 8 oktav, 9 ledton till nästa ackord), längd] */
-const BAS={hopp:[[0,0,4],[8,2,4],[14,9,2]],driv:[[0,0,2],[2,0,2],[4,0,2],[6,8,2],[8,0,2],[10,0,2],[12,2,2],[14,9,2]],gang:[[0,0,4],[4,1,4],[8,2,4],[12,9,4]],bossa:[[0,0,5],[6,2,2],[8,2,5],[14,0,2]]};
+const BAS={hopp:[[0,0,4],[8,2,4],[14,9,2]],driv:[[0,0,2],[2,0,2],[4,0,2],[6,8,2],[8,0,2],[10,0,2],[12,2,2],[14,9,2]],gang:[[0,0,4],[4,1,4],[8,2,4],[12,9,4]],bossa:[[0,0,5],[6,2,2],[8,2,5],[14,0,2]],puls:[[0,0,4],[6,0,2],[8,2,4],[14,8,2]]};
 const parse=(L,k)=>{const cs=L[k][0].split('|').map(b=>b.split(',').map(chord)),ls=[];L[k][1].split('|').forEach((b,i)=>{const t=b.trim().split(/\s+/);if(t.length!=8)throw Error('takt '+b);t.forEach((x,j)=>{if(x=='.')return;if(x=='-'){ls.at(-1)[2]+=2;return}ls.push([i*16+j*2,midi(x),2])})});return{cs,ls:Object.fromEntries(ls.map(n=>[n[0],n]))}};
 const cooked={},cook=k=>cooked[k]??={A:parse(LATAR[k],'A'),B:parse(LATAR[k],'B'),arr:LATAR[k].arr.split(' ').map(x=>x.split(':'))};
 /* ---- ljudbank: knäppta och slagna klanger räknas ut en gång per ton ---- */
@@ -66,62 +69,47 @@ const andas=(m,to,t,d,f,v,q=2)=>{const s=m.c.createBufferSource(),g=m.c.createGa
 /* instrument(m, ton, tid, längd, styrka, plats) */
 const INS={
  uke:(m,n,t,d,v,p=0)=>spela(m,bank(m.c,'u'+n,1.1,strang(hz(n),.5,.988,.3)),t,v*.62,p,.22,d,.1),
- banjo:(m,n,t,d,v,p=0)=>spela(m,bank(m.c,'j'+n,.7,strang(hz(n),.95,.982,.1)),t,v*.36,p,.16,d+.1,.08),
  pizz:(m,n,t,d,v,p=0)=>spela(m,bank(m.c,'p'+n,.6,strang(hz(n),.22,.962,.25)),t,v*.72,p,.4),
- twang:(m,n,t,d,v,p=0)=>{const g=m.c.createGain(),tr=m.c.createOscillator(),tg=m.c.createGain(),w=m.c.createWaveShaper();w.curve=KURVA;const s=m.c.createBufferSource();s.buffer=bank(m.c,'t'+n,1.5,strang(hz(n),.85,.9955,.12));g.gain.setValueAtTime(v*.62,t);g.gain.setTargetAtTime(0,t+Math.max(d,.2),.07);tr.frequency.value=6.4;tg.gain.value=v*.09;tr.connect(tg).connect(g.gain);s.connect(w).connect(filt(m,g,'peaking',2100,1)).gain;ut(m,g,p,.42);s.start(t);tr.start(t);s.stop(t+d+.5);tr.stop(t+d+.5)},
  marimba:(m,n,t,d,v,p=0)=>spela(m,bank(m.c,'m'+n,.9,klang(hz(n),[[1,.8,.3],[3.93,.26,.09],[9.6,.1,.03],[.5,.1,.18]])),t,v*.5,p,.3),
  elp:(m,n,t,d,v,p=0)=>spela(m,bank(m.c,'e'+n,1.8,klang(hz(n),[[1,.7,.8],[2,.16,.4],[3,.07,.2],[7,.07,.05],[14,.03,.02]])),t,v*.42,p,.3,d,.12),
- vissla:(m,n,t,d,v,p=0)=>{const g=env(m,t,.03,v*.2,d*.96,.045,p,.42),f=hz(n+(n<79?0:0));osc(m,g,'sine',f,t,d,0,17,-60);const h=m.c.createGain();h.gain.value=.1;h.connect(g);osc(m,h,'sine',f*2,t,d,0,17);osc(m,h,'triangle',f,t,d,4,17);andas(m,g,t,d,f,.32,6)},
- flojt:(m,n,t,d,v,p=0)=>{const g=env(m,t,.045,v*.19,d*.97,.06,p,.46),f=hz(n);osc(m,g,'sine',f,t,d,0,13,-30);const h=m.c.createGain();h.gain.value=.22;h.connect(g);osc(m,h,'triangle',f*2,t,d,0,13);osc(m,h,'triangle',f,t,d,3,13);andas(m,g,t,d,f*1.5,.45,1.5)},
- klar:(m,n,t,d,v,p=0)=>{const g=env(m,t,.022,v*.18,d*.95,.04,p,.34),f=hz(n),b=filt(m,g,'lowpass',f*3.2+500,.8);osc(m,b,'square',f,t,d,0,11,-25);const h=m.c.createGain();h.gain.value=.6;h.connect(g);osc(m,h,'sine',f,t,d,0,11);andas(m,g,t,d,f*2,.12,2)},
- spel:(m,n,t,d,v,p=0)=>{const g=env(m,t,.02,v*.07,d*.93,.04,p,.3),f=hz(n),b=filt(m,g,'peaking',1300,.8);b.gain.value=5;const l=filt(m,b,'lowpass',3600,.5);osc(m,l,'sawtooth',f,t,d,-9,0);osc(m,l,'sawtooth',f,t,d,10,0);osc(m,l,'square',f*2,t,d,2,0);osc(m,l,'square',f/2,t,d,0,0)},
- fiol:(m,n,t,d,v,p=0)=>{const g=env(m,t,.04,v*.1,d*.97,.05,p,.4),f=hz(n),b=filt(m,g,'peaking',2700,1.2);b.gain.value=6;const c=filt(m,b,'peaking',480,1);c.gain.value=4;const l=filt(m,c,'lowpass',5200,.4);osc(m,l,'sawtooth',f,t,d,-3,16,-35);osc(m,l,'sawtooth',f,t,d,5,13,-20);andas(m,g,t,.12,3400,.18,1)},
- blas:(m,n,t,d,v,p=0)=>{const g=env(m,t,.028,v*.105,d*.93,.05,p,.36),f=hz(n),b=filt(m,g,'lowpass',900,1.1);b.frequency.setValueAtTime(500+f*.5,t);b.frequency.linearRampToValueAtTime(1800+f*3,t+.06);b.frequency.setTargetAtTime(900+f*1.6,t+.08,.14);for(const x of[-9,0,8])osc(m,b,'sawtooth',f,t,d,x,x?0:12,-45);const h=m.c.createGain();h.gain.value=.35;h.connect(b);osc(m,h,'sawtooth',f/2,t,d,4)},
- orgel:(m,n,t,d,v,p=0)=>{const g=env(m,t,.008,v*.075,d*.9,.03,p,.3),f=hz(n);for(const[k,a]of[[1,1],[2,.7],[3,.45],[4,.25]]){const h=m.c.createGain();h.gain.value=a;h.connect(g);osc(m,h,'sine',f*k,t,d,0,9)}}};
-const KURVA=(()=>{const a=new Float32Array(513);for(let i=0;i<513;i++){const x=i/256-1;a[i]=Math.tanh(x*2.4)*.85}return a})();
+ flojt:(m,n,t,d,v,p=0)=>{const g=env(m,t,.045,v*.19,d*.97,.06,p,.46),f=hz(n);osc(m,g,'sine',f,t,d,0,13,-30);const h=m.c.createGain();h.gain.value=.22;h.connect(g);osc(m,h,'triangle',f*2,t,d,0,13);osc(m,h,'triangle',f,t,d,3,13);andas(m,g,t,d,f*1.5,.45,1.5)},};
 const bas=(m,n,t,d,v)=>{const f=hz(n),s=m.c.createBufferSource(),g=m.c.createGain();s.buffer=bank(m.c,'b'+n,1.4,strang(f,.2,.994,.2));g.gain.setValueAtTime(v*.4,t);g.gain.setTargetAtTime(0,t+d*.92,.05);s.connect(filt(m,g,'lowpass',1500,.5));ut(m,g,0,.05);s.start(t);s.stop(t+d+.4);const h=env(m,t,.008,v*.17,d*.9,.05,0,.02);osc(m,h,'sine',f,t,d);if(f<60)osc(m,filt(m,h,'lowpass',300),'triangle',f*2,t,d)};
 const matta=(m,ns,t,d,v)=>{ns.forEach((n,i)=>{const g=env(m,t,.22,v*.034,d*.96,.18,[-.5,.5,-.15,.3][i%4],.5),b=filt(m,g,'lowpass',1500,.4);osc(m,b,'sawtooth',hz(n),t,d,-8);osc(m,b,'sawtooth',hz(n),t,d,7,8)})};
 /* trumljud, uträknade en gång */
 const trum=(f)=>(d,sr,n)=>{const r=slump(777);for(let i=0;i<n;i++)d[i]=f(i/sr,r)*Math.min(1,(n-i)/400)};
 const hp=(k)=>{let a=0;return x=>{a+=(x-a)*k;return x-a}},ph=(f0,f1,ta)=>t=>2*Math.PI*(f1*t+(f0-f1)*ta*(1-Math.exp(-t/ta)));
 const LJUD={k:[.34,()=>{const p=ph(165,49,.028);return(t,r)=>Math.tanh(1.7*Math.sin(p(t))*Math.exp(-t/.11))*.95+r()*.25*Math.exp(-t/.003)},.44,0,.04],
- s:[.3,()=>{const h=hp(.25),p=ph(240,185,.02);return(t,r)=>Math.sin(p(t))*.5*Math.exp(-t/.05)+Math.sin(p(t)*1.72)*.22*Math.exp(-t/.035)+h(r())*.62*(Math.exp(-t/.012)*.6+Math.exp(-t/.085))},.36,.05,.3],
  v:[.22,()=>{const h=hp(.35);let l=0;return(t,r)=>{l+=(h(r())-l)*.5;return l*Math.min(1,t/.012)*Math.exp(-t/.05)}},.34,.15,.25],
- h:[.09,()=>{const h=hp(.75);return(t,r)=>(h(r())*.7+Math.sign(Math.sin(t*51000))*.12+Math.sign(Math.sin(t*33700))*.1)*Math.exp(-t/.018)},.13,.28,.08],
- o:[.4,()=>{const h=hp(.75);return(t,r)=>(h(r())*.7+Math.sign(Math.sin(t*51000))*.12)*Math.exp(-t/.12)},.12,.28,.12],
  c:[.3,()=>{const h=hp(.12);let l=0;return(t,r)=>{l+=(h(r())-l)*.45;const e=[0,.011,.023].reduce((a,x)=>a+(t>x?Math.exp(-(t-x)/.005):0),0)*.6+(t>.03?Math.exp(-(t-.03)/.07)*.8:0);return l*e}},.5,-.1,.4],
  n:[.14,()=>{const h=hp(.3);return(t,r)=>(h(r())*.35*Math.exp(-t/.006)+Math.sin(t*2*Math.PI*1900)*.5*Math.exp(-t/.014)+Math.sin(t*2*Math.PI*2700)*.3*Math.exp(-t/.01))},.42,.2,.55],
  x:[.11,()=>{const h=hp(.6);return(t,r)=>h(r())*Math.min(1,t/.02)*Math.exp(-t/.026)},.17,-.35,.12],
  w:[.12,()=>t=>(Math.sin(t*2*Math.PI*880)*.7+Math.sin(t*2*Math.PI*1390)*.4)*Math.exp(-t/.022),.26,-.3,.35],
  d:[.25,()=>{const p=ph(420,330,.015);return(t,r)=>Math.sin(p(t))*Math.exp(-t/.055)+r()*.2*Math.exp(-t/.004)},.24,-.4,.25],
- D:[.32,()=>{const p=ph(290,215,.02);return(t,r)=>Math.sin(p(t))*Math.exp(-t/.09)+r()*.15*Math.exp(-t/.004)},.28,.35,.25],
- y:[1.7,()=>{const h=hp(.6);return(t,r)=>h(r())*Math.exp(-t/.5)*.8+h(r())*.5*Math.exp(-t/.03)},.17,.2,.3]};
+ D:[.32,()=>{const p=ph(290,215,.02);return(t,r)=>Math.sin(p(t))*Math.exp(-t/.09)+r()*.15*Math.exp(-t/.004)},.28,.35,.25]};
 const slag=(m,k,t,v)=>{const[d,f,g,p,r]=LJUD[k];spela(m,bank(m.c,'T'+k,d,trum(f())),t,g*v,p,r)};
-/* ett sextondelssteg n av låt k vid tiden t; st = stegets längd, up = halvtoner upp, hot = extra driv mot slutet */
-function step(m,k,n,t,st,up=0,hot=0){k=LANA[k]||k;const L=LATAR[k],ck=cook(k),A=ck.arr,intro=64,len=(A.length-1)*128,i0=n<intro,N=i0?n:(n-intro)%len,part=i0?0:1+(N>>7),[del,lag]=A[part],D=ck[del],s=N&127,bar=s>>4,q=s&15,B=D.cs[bar],c=B[q>=8?B.length-1:0],nb=D.cs[(bar+1)%8][0],har=x=>lag.includes(x),hum=1+.07*Math.sin(n*12.9898),v=hum,full=har('T'),last=bar==7;
- const tones=(lo,cnt)=>{const o=[];for(let x=lo;o.length<cnt;x++)if(c.t.some(i=>(c.r+i)%12==x%12))o.push(x+up);return o},rot=r=>{let x=24+r;while(x<30)x+=12;return x+up},ln=D.ls[s],sent=(q%4?1:.4)*.004*Math.sin(n*7.7);
- if((har('l')||har('L'))&&ln){const i=INS[L.lead[del=='B'?1:0]];i(m,ln[1]+up,t+sent,ln[2]*st,v*(q%8==0?1.08:.94),-.04);if(har('L')){let h=ln[1]-3;while(!c.t.some(z=>(c.r+z)%12==h%12))h--;if(ln[1]-h<10)INS[L.lead[del=='B'?0:1]](m,h+up,t+.006,ln[2]*st,v*.42,.32)}}
- if(har('m')&&!ln&&q%2==0&&(s%16>8||!D.ls[s-2])){const z=tones(67,4);INS[L.mot](m,z[[0,2,1,3,2,0,3,1][q>>1]],t,st*1.8,v*({pizz:.85,orgel:1,fiol:.85}[L.mot]||.5),.38)}
- if(har('b'))for(const[a,d,l]of BAS[L.bas])if(a==q||(hot&&a+2==q&&l>3)){const n_=d==9?rot(nb.r)+(rot(nb.r)>rot(c.r)?-1:rot(nb.r)<rot(c.r)?1:7):rot(c.r)+(d==8?12:c.t[d]);bas(m,a==q?n_:n_,t,(a==q?l:2)*st,v)}
+/* ett sextondelssteg n av låt k vid tiden t; st = stegets längd */
+function step(m,k,n,t,st){k=LANA[k]||k;const L=LATAR[k],ck=cook(k),A=ck.arr,intro=64,len=(A.length-1)*128,i0=n<intro,N=i0?n:(n-intro)%len,part=i0?0:1+(N>>7),[del,lag]=A[part],D=ck[del],s=N&127,bar=s>>4,q=s&15,B=D.cs[bar],c=B[q>=8?B.length-1:0],nb=D.cs[(bar+1)%8][0],har=x=>lag.includes(x),hum=1+.07*Math.sin(n*12.9898),v=hum,full=har('T'),last=bar==7;
+ const tones=(lo,cnt)=>{const o=[];for(let x=lo;o.length<cnt;x++)if(c.t.some(i=>(c.r+i)%12==x%12))o.push(x);return o},rot=r=>{let x=24+r;while(x<30)x+=12;return x},ln=D.ls[s],sent=(q%4?1:.4)*.004*Math.sin(n*7.7);
+ if(har('l')&&ln)INS[L.lead[del=='B'?1:0]](m,ln[1],t+sent,ln[2]*st,v*(q%8==0?.9:.78),-.04);
+ /* n räknar vidare varv efter varv, så de små tonerna faller aldrig lika två gånger */
+ if(har('m')&&q%2==0){const R=Math.abs(Math.sin(n*78.233)*43758.5453)%1;if(R<.3){const z=tones(65,4);INS[L.mot](m,z[R*13.3|0],t,st*3,v*.4,.38)}}
+ if(har('b'))for(const[a,d,l]of BAS[L.bas])if(a==q){const n_=d==9?rot(nb.r)+(rot(nb.r)>rot(c.r)?-1:rot(nb.r)<rot(c.r)?1:7):rot(c.r)+(d==8?12:c.t[d]);bas(m,n_,t,l*st,v)}
  if(har('k')){const K=L.komp,z=(lo,c_,v_,d_,ins,g=0)=>tones(lo,c_).forEach((x,i)=>INS[ins](m,x,t+(g>0?i:c_-1-i)*Math.abs(g),d_*st,v*v_,-.3+.06*i));
-  if(K=='uke'){const u='D..uD.u..uD.u..u'[q];if(u=='D')z(60,4,q%8==4?.62:.46,q%8==4?1.2:3,'uke',.011);else if(u=='u')z(60,4,.32,1.6,'uke',-.008)}
-  else if(K=='banjo'){if(q%2==0||q%8==3){const y=tones(62,4);INS.banjo(m,y[[0,2,3,1,2,3,0,3][q>>1]],t,st*1.6,v*(q%8==0?.9:.68),.3)}}
-  else if(K=='smyg'){if(q==4||q==12)z(57,3,.55,1,'pizz',.004);if(q==10)z(57,3,.34,1,'pizz',.004)}
-  else if(K=='stot'){if([0,3,6,10].includes(q))z(55,3,q?.23:.32,1.5,'twang',.005)}
-  else if(K=='arp'){if(q%2==0){const y=tones(62,4);INS.marimba(m,y[[0,1,2,3,2,3,1,2][q>>1]],t,st*2,v*.42,q%4?.35:-.35)}}
-  else if(K=='bak'){if(q%4==2)z(57,3,.55,1.3,'spel',.003)}
-  else if(K=='elp'){if([0,6,10].includes(q))z(57,4,.36,q==0?5:3,'elp',.009)}}
- if(har('p')&&(q==0||(q==8&&B.length>1)))matta(m,tones(55,3).concat(c.r+60+up),t,st*(B.length>1?8:16),v);
- const S=SLAG[L.slag],P=full||har('t')?S[full||hot?'T':'t']:null,fill=P&&last&&full&&q>=10;
- if(P)for(const x in P){const g=P[x][q];if(g!='.'&&!(fill&&x!='k'))slag(m,x,t+(x=='s'||x=='c'?.006:0),(g=='X'?1.2:.76)*v*(L.slag=='bossa'||L.slag=='smyg'?1.35:1))}
- if(fill){const f=['D','d','s','d','s','s'][q-10];slag(m,f,t,(.5+(q-10)*.1)*v);if(q>13)slag(m,'s',t+st/2,.45)}
- if(!i0&&s==0&&full)slag(m,'y',t,.9);if(i0&&n>=56)slag(m,q%2?'d':'D',t,.35+(n-56)*.07)}
+  if(K=='plock'){const u='0..2..1.3..1..2.'[q];if(u!='.')INS.uke(m,tones(bar%2?60:57,4)[u],t,st*5,v*(q?.42:.52),-.25+.1*u)}
+  else if(K=='smyg'){if(q==4||q==12)z(57,3,.38,1,'pizz',.006)}
+  else if(K=='stot'){if(q==0||q==6)z(55,3,q?.2:.28,q?2:5,'elp',.009)}
+  else if(K=='arp'){if(q%2==0){const y=tones(62,4);INS.elp(m,y[[0,1,2,3,2,3,1,2][q>>1]],t,st*4,v*(q%8?.24:.34),q%4?.35:-.35)}}
+  else if(K=='elp'){if(q==0||(q==10&&bar%2))z(57,4,.3,q?3:7,'elp',.012)}}
+ if(har('p')&&(q==0||(q==8&&B.length>1)))matta(m,tones(55,3).concat(c.r+60),t,st*(B.length>1?8:16),v);
+ const S=SLAG[L.slag],P=full||har('t')?S[full?'T':'t']:null,fill=P&&last&&full&&q>=12;
+ if(P)for(const x in P){const g=P[x][q];if(g!='.'&&!(fill&&x!='k'))slag(m,x,t,(g=='X'?.8:.5)*v)}
+ if(fill){const f='D.dD'[q-12];if(f!='.')slag(m,f,t,.5*v)}}
 /* förskjuter baktakten för sväng */
 const swing=(k,n,st)=>{k=LANA[k]||k;const u=(n&3)/4,w=LATAR[k].sw;return((u<.5?u*2*w:w+(u-.5)*2*(1-w))-u)*4*st};
 /* rummet: kort efterklang som räknas ut av brus, en antydan till eko och mjuk mättnad */
 const chain=(c,out,vol)=>{const u=c.createGain(),e=c.createGain(),r=c.createConvolver(),h=c.createBiquadFilter(),w=c.createWaveShaper(),lo=c.createBiquadFilter();u.gain.value=vol*1.5;
  const b=banks.get(c)||{};if(!b.rum){const n=c.sampleRate*1.5|0,a=c.createBuffer(2,n,c.sampleRate);for(let ch=0;ch<2;ch++){const d=a.getChannelData(ch),s=slump(99+ch*31);let z=0;for(let i=0;i<n;i++){const t=i/c.sampleRate;z+=(s()-z)*(.62*Math.exp(-t*1.6)+.06);d[i]=z*Math.exp(-t/.33)*Math.min(1,t/.004)}for(const[q,g]of[[.013,.5],[.021,.42],[.034,.3],[.047,.24]])d[(q+ch*.003)*c.sampleRate|0]+=g}b.rum=a;banks.set(c,b)}
- r.buffer=b.rum;e.gain.value=.85;h.type='highpass';h.frequency.value=220;lo.type='lowshelf';lo.frequency.value=140;lo.gain.value=1.5;w.curve=MJUK;w.oversample='2x';e.connect(h).connect(r).connect(u);u.connect(lo).connect(w).connect(out);return{c,u,e,bus:{},ut:w}};
+ r.buffer=b.rum;e.gain.value=.85;h.type='highpass';h.frequency.value=220;lo.type='lowshelf';lo.frequency.value=140;lo.gain.value=1.5;w.curve=MJUK;w.oversample='2x';const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4200;lp.Q.value=.4;e.connect(h).connect(r).connect(u);u.connect(lo).connect(w).connect(lp).connect(out);return{c,u,e,bus:{},ut:w}};
 const MJUK=(()=>{const a=new Float32Array(1025);for(let i=0;i<1025;i++){const x=i/512-1;a[i]=Math.tanh(x*1.25)/Math.tanh(1.25)}return a})();
 /* egna ljudfiler: klipper bort tystnad och uttoning, jämnar nivån och tonar ihop slut med början så att loopen inte hörs */
 function slinga(c,b){const sr=b.sampleRate,w=sr/4|0,n=b.length/w|0,x=b.getChannelData(0),R=[];for(let i=0;i<n;i++){let s=0;for(let j=i*w;j<(i+1)*w;j+=4)s+=x[j]*x[j];R.push(Math.sqrt(s*4/w))}const md=[...R].sort((a,b)=>a-b)[n>>1]||.1;let a=0,z=n-1;while(a<z&&R[a]<md*.3)a++;while(z>a&&R[z]<md*.55)z--;let i0=a*w,i1=(z+1)*w;const f=Math.min(sr*2,(i1-i0)/8|0),L=i1-i0-f,o=c.createBuffer(b.numberOfChannels,L,sr);for(let ch=0;ch<b.numberOfChannels;ch++){const s=b.getChannelData(ch),d=o.getChannelData(ch);d.set(s.subarray(i0,i0+L));for(let i=0;i<f;i++){const u=i/f;d[i]=s[i0+i]*Math.sin(u*Math.PI/2)+s[i0+L+i]*Math.cos(u*Math.PI/2)}}return{buf:o,gain:Math.min(3,.1/md)}}

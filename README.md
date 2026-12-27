@@ -20,6 +20,8 @@ Ladda ner [`button-bonkers.html`](button-bonkers.html) och öppna filen i Chrome
 
 I en vanlig match väljer den som ligger sist mellan fyra spel, hämtade från favoriterna (Egg Heist, Bridge Battle, Log Ride, Sky Drop och Hot Bomb) och sex andra. Valet "8 games, all kinds" tar med alla 18.
 
+Datorspelarna har fyra nivåer: Easy, Normal, Hard och Expert. Nivån ändras med gul knapp i lobbyn eller med blå i pausmenyn. I pausmenyn går det också att sänka eller stänga av musiken.
+
 Om Windows visar kontrollerna som "Standard USB HUB" med kod 31 har enheten fått fel drivrutin. Byt till "USB-indataenhet" i Enhetshanteraren.
 
 ## Bygga
@@ -72,7 +74,7 @@ npm run build
 npm test
 ```
 
-Testerna styr spelet i en webbläsare med simulerade Buzz-kontroller. Fler finns i `test/`, med användning överst i filerna: `hel.js` spelar hela matcher, `mangd.js` mäter speltider och `ljud.js` mäter ljudnivåer. Skärmbilder hamnar i `test/shots/`.
+Testerna styr spelet i en webbläsare med simulerade Buzz-kontroller. Fler finns i `test/`, med användning överst i filerna: `hel.js` spelar hela matcher, `niva.js` mäter hur svåra datorspelarna är, `mangd.js` mäter speltider och `ljud.js` mäter ljudnivåer. Skärmbilder hamnar i `test/shots/`.
 
 ## Kontrollernas USB-protokoll
 

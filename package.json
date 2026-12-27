@@ -1,7 +1,7 @@
 {
   "name": "button-bonkers",
   "private": true,
-  "version": "12.0.0",
+  "version": "13.0.0",
   "description": "Partyspel för 2-4 spelare med PlayStation Buzz-kontroller",
   "scripts": {
     "build": "python3 build.py",

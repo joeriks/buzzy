@@ -14,7 +14,7 @@
 <div id="title"><h1 class="vh">Button Bonkers!</h1><p class="sub">The button-bashing party game for 1–4 players</p>
 <div class="row"><button id="go">Connect Buzz controllers</button><button id="kb" class="alt">Play with keyboard</button></div><p class="help" id="msg" role="status"></p></div>
 <div id="how" hidden></div><div id="cnt"></div><div id="tools"><button id="bHid" hidden>Connect controllers</button><button id="bVoice">Voice</button><button id="bMus">Music: on</button><button id="bSnd">Sound: on</button><button id="bFull">Full screen</button><button id="bPause" hidden></button></div>
-<div id="pause" hidden><div id="phead"></div><p class="sub" id="pmsg"></p><div class="row"><button id="resume"></button><button id="quit" class="alt"></button></div></div>
+<div id="pause" hidden><div id="phead"></div><p class="sub" id="pmsg"></p><div class="row"><button id="resume"></button><button id="quit" class="alt"></button></div><div class="row opt"><button id="plvl"></button><button id="pmus"></button></div></div>
 <script>%%FIGS%%</script><script>%%WORLD%%</script><script>%%MUSIC%%</script>
 <script>
 'use strict';
@@ -84,13 +84,14 @@ const sleep=ms=>phase(ms);
 /* held[i].r är sant så länge knappen är nere. Riktiga knappar går via down/up, datorspelare sätter det själva. */
 let held=[{},{},{},{}];const down=(i,b,now)=>{P[i].seen=true;if(P[i].on&&!P[i].bot&&mode!='demo')held[i][b]=1;press(i,b,now)},release=(i,b)=>{held[i][b]=0};
 function press(i,b,now=performance.now(),ai=0){if(!token){/* startmenyn: rött startar, men ljudet kräver att någon har klickat eller tryckt på en tangent först */if(b=='r'&&now>homeAt+600&&navigator.userActivation?.hasBeenActive)begin();return}
- if(paused){const t=now-pausedAt;if(b=='r'&&t>(quitAsk?400:1200))setPause(false);else if(b=='y'&&t>(quitAsk?400:1200))quit();return}if(mode=='demo'&&!ai){if(P[i].on&&b=='r'&&skip&&now-skip.t0>1500)skip.go();return}if(!inLobby&&(!P[i].on||(P[i].bot&&!ai))){if(b=='r'&&token&&!P[i].join){P[i].join=true;toast('One more player joins in the next game')}return}
+ if(paused){const t=now-pausedAt;if(b=='r'&&t>(quitAsk?400:1200))setPause(false);else if(b=='y'&&t>(quitAsk?400:1200))quit();else if(!quitAsk&&t>400){if(b=='b')$('#plvl').click();else if(b=='o')$('#pmus').click()}return}if(mode=='demo'&&!ai){if(P[i].on&&b=='r'&&skip&&now-skip.t0>1500)skip.go();return}if(!inLobby&&(!P[i].on||(P[i].bot&&!ai))){if(b=='r'&&token&&!P[i].join){P[i].join=true;toast('One more player joins in the next game')}return}
  if(P[i].on){P[i].seen=true;W.press(i,b)}if(cur&&!cur.over)cur.press(i,b,now)}
 /* Pausmenyn går att styra med mus, Esc och spelknappar: rött fortsätter, gult går till startmenyn efter en kontrollfråga. */
 let quitAsk=false,goHome=false,homeAt=0;
-function pauseMenu(msg=''){last=pausedAt=performance.now();$('#phead').innerHTML=bigImg(quitAsk?'Leave this game?':'Paused',quitAsk?5:7,'gld');$('#pmsg').textContent=msg;$('#pmsg').hidden=!msg;$('#resume').innerHTML=key('r')+(quitAsk?'Keep playing':'Continue');$('#quit').innerHTML=key('y')+(quitAsk?'Yes, leave':'Main menu')}
+const pauseOpt=()=>{$('#plvl').innerHTML=key('b')+'Computers: '+LVL[lv][0];$('#pmus').innerHTML=key('o')+'Music: '+MUSV[musV];$('#plvl').hidden=quitAsk||!P.some(p=>p.bot);$('#pmus').hidden=quitAsk};
+function pauseMenu(msg=''){pauseOpt();last=pausedAt=performance.now();$('#phead').innerHTML=bigImg(quitAsk?'Leave this game?':'Paused',quitAsk?5:7,'gld');$('#pmsg').textContent=msg;$('#pmsg').hidden=!msg;$('#resume').innerHTML=key('r')+(quitAsk?'Keep playing':'Continue');$('#quit').innerHTML=key('y')+(quitAsk?'Yes, leave':'Main menu')}
 function setPause(on,msg=''){if(on&&(!token||inLobby))return;paused=on;quitAsk=false;last=pausedAt=performance.now();$('#pause').hidden=!on;if(on)pauseMenu(msg);keyRow();if(on&&window.speechSynthesis)speechSynthesis.cancel()}
-function quit(){if(!token)return;if(!inLobby&&!quitAsk){quitAsk=true;return pauseMenu(quitAsk?'The points so far will be lost.':'')}goHome=true;setPause(false);token.dead=true}
+function quit(){if(!token)return;if(!inLobby&&!quitAsk){quitAsk=true;pauseMenu('The points so far will be lost.');return keyRow()}goHome=true;setPause(false);token.dead=true}
 const menuBtn=()=>{$('#bPause').hidden=!token;$('#bPause').innerHTML='<kbd>Esc</kbd> '+(inLobby?'Main menu':'Menu')},menu=()=>inLobby?quit():setPause(!paused);
 /* Tillbaka till startmenyn */
 function home(){goHome=inLobby=false;token=null;homeAt=performance.now();P.forEach(p=>{p.on=p.bot=p.ready=p.join=false;p.score=0});clean();allLamps(0);board('');how('');keyRow();menuBtn();$('#app').hidden=true;$('#title').hidden=false;$('#bHid').hidden=true;W.set('title');W.home();W.seatSet(P.map(()=>({show:false})));titleMsg()}
@@ -152,9 +153,10 @@ const chip=(k,t)=>`<span class="chip ${k}">${t}</span>`,plain=h=>{const d=docume
 const bar='<div class="bar"><i></i></div>',setBar=f=>{const e=$('.bar i');if(e)e.style.transform=`scaleX(${Math.max(0,1-f)})`};
 
 /* ---------- Datorspelare ----------
-   De spelar via samma press() som människorna och får samma villkor. sk = skicklighet 0-1. */
-const LVL=[['Easy',.3],['Medium',.6],['Hard',.9]];let lv=store.get('lv',1);
-const sk=p=>Math.max(.05,Math.min(1,LVL[lv][1]+(p.i%3-1)*.07)),gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+   De spelar via samma press() som människorna och får samma villkor. sk = skicklighet: 0 är en ovan spelare, 1 är nästan perfekt.
+   Nivåerna är avvägda med test/niva.js, som låter en tänkt vanlig spelare möta dem. */
+const LVL=[['Easy',-.15],['Normal',.15],['Hard',.45],['Expert',.8]];let lv=store.get('lv13',1);const nextLvl=()=>{lv=(lv+1)%LVL.length;store.set('lv13',lv)};
+const sk=p=>p.sk??Math.max(-.25,Math.min(1,LVL[lv][1]+(p.i%3-1)*.08)),gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
 /* once(f): f(p) ger [tid, knapp]; datorspelaren trycker en gång vid den tiden */
 const once=f=>{const m={};return(p,t,hit)=>{const q=m[p.i]||(m[p.i]=f(p)||[1e9]);if(!q.d&&t>=q[0]){q.d=1;hit(q[1])}}};
 
@@ -185,7 +187,7 @@ const G={
 /* ---- fyra spel inspirerade av klassiker: Snake, 2048, Minröj och Tower ---- */
 snake:{name:"Snake Pit",short:"Eat apples, don't crash",goal:"Eat apples. Don't crash into a snake!",keys:[["b", "Up"], ["y", "Down"], ["o", "Left"], ["g", "Right"]],
 async play(){const v=zero(),sc=scene('snake','<div class="top" id="mt"></div>'),C=sc.C,RW=sc.R,T=60000,a=act();W.camTo('low');$('#pods').classList.add('mini');a.forEach(p=>note(p.i,nm(p)));music('orm');
- const D={b:[0,-1],g:[1,0],y:[0,1],o:[-1,0]},key=(x,y)=>x+y*C,wrap=(x,y)=>[(x+C)%C,(y+RW)%RW],sn=sc.sn,glow={},back={},mind={};let ns=900,step=0,notes=true;
+ const D={b:[0,-1],g:[1,0],y:[0,1],o:[-1,0]},key=(x,y)=>x+y*C,wrap=(x,y)=>[(x+C)%C,(y+RW)%RW],sn=sc.sn,glow={},back={},mind={},vila={};let ns=900,step=0,notes=true;
  const taken=()=>{const s=new Set(sc.ap.map(q=>key(q.x,q.y)));for(const i in sn)if(sn[i])sn[i].c.forEach(c=>s.add(key(...c)));return s};
  const spawn=(i,x,y)=>{const s=taken();for(let n=0;n<80&&x==null;n++){const X=Math.random()*(C-12)|0,Y=Math.random()*RW|0;if([0,1,2,3,4,5,6,7].every(k=>!s.has(key(X+k,Y)))){x=X+3;y=Y}}if(x==null)return false;sn[i]={c:[0,1,2,3].map(k=>[x-k,y]),d:'g',q:[],grow:0};return true};
  const apple=()=>{const s=taken();for(let n=0;n<200;n++){const x=Math.random()*C|0,y=Math.random()*RW|0;if(!s.has(key(x,y))){sc.ap.push({x,y,g:Math.random()<.14});return}}};
@@ -200,9 +202,11 @@ async play(){const v=zero(),sc=scene('snake','<div class="top" id="mt"></div>'),
  await phase(T,(i,b,t)=>{const s=sn[i];if(s&&D[b]&&s.q.length<2&&s.q.at(-1)!=b)s.q.push(b)},
   t=>{while(t>=ns){go(t);ns+=120-40*t/T}if(notes&&t>2600){notes=false;a.forEach(p=>note(p.i))}$('#mt').textContent=`${Math.ceil((T-t)/1000)} seconds left`;hurry(T-t);
    for(const i in glow)if(t>glow[i]){lamp(+i,0);note(+i);delete glow[i]}for(const i in back)if(t>back[i]&&spawn(+i)){delete back[i];mood(+i);note(+i)}},
-  (p,t,hit)=>{const s=sn[p.i];if(!s||mind[p.i]==step)return;mind[p.i]=step;if(Math.random()<(1-sk(p))*.22)return;const full=new Set();for(const i in sn)if(sn[i])sn[i].c.forEach(c=>full.add(key(...c)));const h=s.c[0],dist=(a,b,n)=>{const d=Math.abs(a-b);return Math.min(d,n-d)};
+  (p,t,hit)=>{const s=sn[p.i];if(!s||mind[p.i]==step)return;mind[p.i]=step;const full=new Set();for(const i in sn)if(sn[i])sn[i].c.forEach(c=>full.add(key(...c)));const h=s.c[0],q=wrap(h[0]+D[s.d][0],h[1]+D[s.d][1]),fara=full.has(key(...q));
+   /* som en människa: tänker en stund mellan svängarna och hinner inte alltid väja */
+   if(fara?Math.random()>.75+.24*sk(p):step<(vila[p.i]||0))return;const dist=(a,b,n)=>{const d=Math.abs(a-b);return Math.min(d,n-d)};
    const near=sc.ap.map(q=>[dist(q.x,h[0],C)+dist(q.y,h[1],RW)-(q.g?6:0),q]).sort((x,y)=>x[0]-y[0])[0]?.[1];if(!near)return;let best=null,bs=1e9;
-   for(const d in D){if(D[d][0]==-D[s.d][0]&&D[d][1]==-D[s.d][1])continue;const n=wrap(h[0]+D[d][0],h[1]+D[d][1]);if(full.has(key(...n)))continue;const room=Object.values(D).filter(e=>!full.has(key(...wrap(n[0]+e[0],n[1]+e[1])))).length;const z=dist(near.x,n[0],C)+dist(near.y,n[1],RW)+(room<1?60:room<2?8:0)+(Object.keys(sn).some(j=>j!=p.i&&sn[j]&&dist(sn[j].c[0][0],n[0],C)+dist(sn[j].c[0][1],n[1],RW)<2)?9:0)+(d==s.d?-.5:0);if(z<bs){bs=z;best=d}}if(best&&best!=s.d)hit(best)});
+   for(const d in D){if(D[d][0]==-D[s.d][0]&&D[d][1]==-D[s.d][1])continue;const n=wrap(h[0]+D[d][0],h[1]+D[d][1]);if(full.has(key(...n)))continue;const room=Object.values(D).filter(e=>!full.has(key(...wrap(n[0]+e[0],n[1]+e[1])))).length;const z=dist(near.x,n[0],C)+dist(near.y,n[1],RW)+(room<1?60:room<2?8:0)+(Object.keys(sn).some(j=>j!=p.i&&sn[j]&&dist(sn[j].c[0][0],n[0],C)+dist(sn[j].c[0][1],n[1],RW)<2)?9:0)+(d==s.d?-.5:0);if(z<bs){bs=z;best=d}}if(best&&best!=s.d){vila[p.i]=step+Math.round(rnd(.6,1.4)*(1+13*(1-sk(p))));hit(best)}});
  allLamps(0);music();clean();const m=Math.max(...Object.values(v));a.forEach(p=>{note(p.i,v[p.i]+' points',v[p.i]==m?'good':'');if(v[p.i]==m){mood(p.i,'happy');cheer(p.i)}});ov(plate('Time is up!','big'));S.ok();S.clap();await sleep(2600);$('#pods').classList.remove('mini');return v}},
 
 twos:{name:"Double Up",short:"Join equal numbers",goal:"Slide the tiles. Two equal numbers join and give you points!",keys:[["b", "Up"], ["y", "Down"], ["o", "Left"], ["g", "Right"]],
@@ -222,7 +226,7 @@ async play(){const v=zero(),sc=scene('twos','<div class="top" id="mt"></div>'),T
 mines:{name:"Mine Field",short:"Find the safe square",goal:"One coloured square is safe. Which? Numbers count the mines next to them.",keys:[["bogy", "Press the safe colour"]],
 async play(){const v=zero();music('klura');const sc=scene('mines'),N=6;
  for(let r=0;r<N;r++){clean();allLamps(0);const f=mineField(r),ms=24000;sc.field(f);const h=top_(`Field ${r+1} of ${N}`)+plate('Which colour is safe?','ask1')+bar;ov(h);S.count();
-  const got=await answers(ms,4,once(p=>[rnd(3500,8000)+(1-sk(p))*4500+r*500,CK[Math.random()<.3+.6*sk(p)?f.safe:pick([0,1,2,3].filter(k=>k!=f.safe))]]));await sleep(350);sc.reveal();
+  const got=await answers(ms,4,once(p=>[rnd(3500,8000)+(1-sk(p))*4500+r*500,CK[Math.random()<Math.max(.25,.3+.6*sk(p))?f.safe:pick([0,1,2,3].filter(k=>k!=f.safe))]]));await sleep(350);sc.reveal();
   const ok=byTime(Object.entries(got).filter(([,q])=>q.k==f.safe).map(([i,q])=>[+i,q.t]));let bad=0;
   act().forEach(p=>{const q=got[p.i],k=ok.findIndex(x=>x[0]==p.i);if(k>=0){const g=act().length-ok.filter(x=>x[1]<ok[k][1]).length;v[p.i]+=g;note(p.i,'+'+g,'good');mood(p.i,'happy');if(!k)cheer(p.i,16)}else if(q){bad++;v[p.i]--;stat(p.i,'mine');note(p.i,'Bang! −1','bad');W.launch(p.i);laugh(p.i);mood(p.i,'sad soot');burst(...sc.at(q.k),20,{v:420,life:.6,k:'c',c:['#ffd02e','#ff7a14','#fff']})}else note(p.i,'Too slow','bad')});
   if(bad){boom();shake()}else ok.length?S.ok():S.bad();ov(top_(`Field ${r+1} of ${N}`)+plate(`${COL[CK[f.safe]][0]+COL[CK[f.safe]].slice(1).toLowerCase()} was safe`,'ask1'));await sleep(2700)}allLamps(0);return v}},
@@ -237,7 +241,7 @@ async play(){const v=zero(),sc=scene('tower','<div class="top" id="mt"></div>'),
    else{const l=Math.max(x-w/2,top.x-top.w/2),r=Math.min(x+w/2,top.x+top.w/2),nw=r-l;s.bl.push({x:(l+r)/2,w:nw});s.bits.push({x:off>0?r+(w-nw)/2:l-(w-nw)/2,w:w-nw,l:lv,v:0,y:0});s.pf=0;note(i);S.thud();s.wait=t+120}
    v[i]=s.bl.length-1;P[i].st.tower=Math.max(P[i].st.tower||0,v[i])},
   t=>{$('#mt').textContent=`${Math.ceil((T-t)/1000)} seconds left`;hurry(T-t);for(const p of a){const s=st[p.i];if(s.cur)s.cur.x=pos(p.i,t);else if(t>s.wait){mood(p.i);next(p.i,t)}if(glow[p.i]&&t>glow[p.i]){delete glow[p.i];lamp(p.i,0);if(s.cur)note(p.i)}}},
-  (p,t,hit)=>{const s=st[p.i];if(!s.cur)return;const id=s.cur.t0;if(aim[p.i]?.id!=id)aim[p.i]={id,e:gauss()*(1.12-sk(p))*17,t:id+rnd(450,1100),last:null};const q=aim[p.i],d=pos(p.i,t)-s.bl.at(-1).x-q.e;if(t>q.t&&q.last!=null&&(d==0||d*q.last<0)&&Math.abs(d)<9){q.id=null;hit('r')}else q.last=d});
+  (p,t,hit)=>{const s=st[p.i];if(!s.cur)return;const id=s.cur.t0;if(aim[p.i]?.id!=id)aim[p.i]={id,e:gauss()*(1-.85*sk(p))*15,t:id+rnd(450,1100),last:null};const q=aim[p.i],d=pos(p.i,t)-s.bl.at(-1).x-q.e;if(t>q.t&&q.last!=null&&(d==0||d*q.last<0)&&Math.abs(d)<9){q.id=null;hit('r')}else q.last=d});
  allLamps(0);music();clean();const m=Math.max(...Object.values(v));a.forEach(p=>{st[p.i].cur=null;note(p.i,v[p.i]+(v[p.i]==1?' floor':' floors'),v[p.i]==m?'good':'');if(v[p.i]==m){mood(p.i,'happy');cheer(p.i)}});ov(plate('Time is up!','big'));S.ok();S.clap();await sleep(3200);return v}},
 
 bolt:{name:"Lightning Lamp",short:"Fastest finger",goal:"Press when YOUR lamp lights up. Not before!",keys:[["r", "Press!"]],
@@ -251,7 +255,7 @@ async play(){const v=zero(),lure=['PRETZEL!','NOODLES!','NOT YET!','DRESS!','LAM
   if(left){inn.forEach(p=>at[p.i]=own?rnd(0,2600):0);const lit=new Set(),go=t=>{const n=inn.filter(p=>!lit.has(p.i)&&t>=at[p.i]);if(!n.length)return;n.forEach(p=>{lit.add(p.i);lamps[p.i]=1;at[p.i]=t});pattern=null;pushLamps();if(!own)S.go()};
    if(!own){sc.hot(1);ov(hd+plate('PRESS!','huge hotp'));go(0)}
    await phase(own?4800:2000,(i,b,t,done)=>{if(b!='r'||out.has(i)||tm.some(x=>x[0]==i))return;if(!lit.has(i)){fail(i);if(!--left)done();return}
-     const ms=Math.round(t-at[i]);tm.push([i,ms]);lamp(i,0);note(i,ms+' ms','good');P[i].st.best=Math.min(P[i].st.best||9e9,ms);S.pop();if(!--left)done()},go,(()=>{const d={};return(p,t,hit)=>{if(!lit.has(p.i)||tm.some(x=>x[0]==p.i))return;d[p.i]=d[p.i]||490-250*sk(p)+gauss()*90;if(t-at[p.i]>d[p.i])hit('r')}})());
+     const ms=Math.round(t-at[i]);tm.push([i,ms]);lamp(i,0);note(i,ms+' ms','good');P[i].st.best=Math.min(P[i].st.best||9e9,ms);S.pop();if(!--left)done()},go,(()=>{const d={};return(p,t,hit)=>{if(!lit.has(p.i)||tm.some(x=>x[0]==p.i))return;d[p.i]=d[p.i]||Math.max(210,470-210*sk(p)+gauss()*(230-140*sk(p)));if(t-at[p.i]>d[p.i])hit('r')}})());
    byTime(tm).forEach(([i,t])=>{const pl=tm.filter(x=>x[1]<t).length;v[i]+=(act().length-pl)*1e4-t;if(!pl){mood(i,'happy');cheer(i);talk(i,1);W.popAt(i,t<260?'Lightning!':'First!','gld',3,1300)}});
    inn.forEach(p=>{if(!out.has(p.i)&&!tm.some(x=>x[0]==p.i))note(p.i,'Asleep?','bad')})}
   ov(hd+(tm[0]?plate(`${esc(nm(P[tm[0][0]]))}: ${tm[0][1]} ms`,'big'):plate(inn.length?'Nobody made it!':'Everyone was too early!','big')));if(tm[0])S.ok();
@@ -343,17 +347,17 @@ const PTS={2:[300,100],3:[300,200,100],4:[300,200,100,50]};
 let nb0=store.get('bots',1);
 /* Fyll lediga platser med valt antal datorspelare. Människor har alltid företräde. */
 function setBots(){P.forEach(p=>{if(p.bot)p.on=p.bot=false});if(!hum().length)return;let n=nb0;for(const p of P)if(!p.on&&n){n--;p.on=p.bot=true;p.name='';freeCh(p)}}
-async function lobby(){inLobby=true;use(KO);P.forEach(p=>{p.ready=false;p.join=false});studio();clean();$('#curt').classList.remove('shut');music('meny');menuBtn();let cd=0,shown='',head='';
+async function lobby(){inLobby=true;P.forEach(p=>{p.ready=false;p.join=false});studio();clean();$('#curt').classList.remove('shut');music('meny');menuBtn();let cd=0,shown='',head='';
  const say2=(t,pal='gld',f=4)=>{if(head==t)return;head=t;$('#lh').innerHTML=`<div class="pop">${bigImg(t,f,pal,440)}</div>`};
- const render=()=>{pods();const h=hum();if(h.length)setLamps(P.map(p=>p.on&&!p.bot&&p.ready));else pat(t=>[0,1,2,3].map(i=>(t/220|0)%6==i));const need=h.filter(p=>!p.ready).length,ok=act().length>1,bots=h.length?P.filter(p=>p.bot).length:nb0;cd=0;shown='';head='';
-  board(`<div class="lob"><div id="lh"></div>${h.length?`<div class="set"><span>${key('b')}Character</span><span>${key('o')}${LEN[li][1]}</span><span>${key('g')}${bots?bots+(bots>1?' computers':' computer'):'No computers'}</span>${bots?`<button id="lvl">${LVL[lv][0]}</button>`:''}<span>${key('y')}Leave</span></div>`:''}</div>`,'lobby');
+ const render=()=>{pods();const h=hum();if(h.length)setLamps(P.map(p=>p.on&&!p.bot&&p.ready));else pat(t=>[0,1,2,3].map(i=>(t/220|0)%6==i));const need=h.filter(p=>!p.ready).length,ok=act().length>1,bots=h.length?P.filter(p=>p.bot).length:nb0;cd=0;shown='';head='';use(bots?KO:'rbog');
+  board(`<div class="lob"><div id="lh"></div>${h.length?`<div class="set"><span>${key('b')}Character</span><span>${key('o')}${LEN[li][1]}</span><span>${key('g')}${bots?bots+(bots>1?' computers':' computer'):'No computers'}</span>${bots?`<span>${key('y')}Level: ${LVL[lv][0]}</span>`:''}</div>`:''}</div>`,'lobby');
   say2(!h.length?'Press RED to join!':!ok?'Press GREEN for an opponent!':need?'Press RED when ready!':'Here we go!');
   P.forEach(p=>{note(p.i,p.on&&!p.bot&&p.ready?'Ready!':'',p.ready?'good':'');tip(p.i,p.on&&!p.bot?p.ready?null:['r','Ready?']:['r','Join!'])});
-  if($('#lvl'))$('#lvl').onclick=()=>{lv=(lv+1)%3;store.set('lv',lv);S.pop();render()}};
+  };
  setBots();render();let had=hid.dev;
  await phase(Infinity,(i,b)=>{const p=P[i];if(b=='r'){if(!p.on||p.bot){p.on=true;p.bot=false;p.ready=false;setBots();freeCh(p);S.seat(i);talk(i);render();cheer(i,30);mood(i,'happy');setTimeout(()=>inLobby&&mood(i),900);return}p.ready=!p.ready;S.seat(i);W.kick(i,p.ready?.3:-.1);if(p.ready){talk(i,1);W.emote(i,'star');cheer(i,12)}}
   else if(!p.on||p.bot)return;else if(b=='b'){do p.ch=(p.ch+1)%NAMES.length;while(P.some(q=>q!==p&&q.on&&q.ch==p.ch));S.pop();talk(i)}else if(b=='o'){li=(li+1)%3;store.set('len9',li);S.pop()}
-  else if(b=='g'){const free=4-hum().length;nb0=free?(Math.min(nb0,free)+1)%(free+1):0;store.set('bots',nb0);setBots();S.pop()}else if(b=='y'){p.on=p.ready=false;setBots();S.bad()}render()},
+  else if(b=='g'){const free=4-hum().length;nb0=free?(Math.min(nb0,free)+1)%(free+1):0;store.set('bots',nb0);setBots();S.pop()}else if(b=='y'){if(!P.some(q=>q.bot))return;nextLvl();S.pop();P.forEach(q=>q.bot&&W.kick(q.i,.12))}render()},
   (t,done)=>{if(had!=hid.dev){had=hid.dev;render()}const h=hum(),rd=h.filter(p=>p.ready).length;if(act().length<2||!rd)return;const all=rd==h.length;
    /* En kontroll som ligger oanvänd får aldrig stoppa de andra */
    if(!all&&(rd<h.length/2||act().length-(h.length-rd)<2))return;if(!cd)cd=t+(all?3200:12200);const n=Math.ceil((cd-t)/1000);if(t>cd)return done();if(n!=shown){shown=n;if(n<4)S.count();if(all||n<11)say2(`Starting in ${n}`,'go')}});
@@ -427,13 +431,13 @@ let wl;async function wake(){try{wl=await navigator.wakeLock.request('screen')}c
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true);else if(token)wake()});
 $('#go').onclick=async()=>{if(await connect())begin()};$('#kb').onclick=begin;
 $('#bHid').onclick=async e=>{e.target.blur();if(!await connect())$('#bHid').textContent=connect.all?'Try again (show all)':'Connect controllers'};
-const lab=()=>{$('#bSnd').textContent='Sound: '+(sound?'on':'off');$('#bMus').textContent='Music: '+(musicOn?'on':'off');if(!$('#bVoice'))return;$('#bVoice').textContent='Voice: '+(voice?vShort(myVoice()):'off')};lab();
-$('#bSnd').onclick=e=>{store.set('snd',sound=!sound);lab();if(!sound)say('');e.target.blur()};$('#bMus').onclick=e=>{store.set('music',musicOn=!musicOn);lab();e.target.blur()};/* Klick byter röst, sista steget stänger av */
+const lab=()=>{$('#bSnd').textContent='Sound: '+(sound?'on':'off');$('#bMus').textContent='Music: '+MUSV[musV];if(!$('#bVoice'))return;$('#bVoice').textContent='Voice: '+(voice?vShort(myVoice()):'off')};lab();
+$('#bSnd').onclick=e=>{store.set('snd',sound=!sound);lab();if(!sound)say('');e.target.blur()};$('#bMus').onclick=e=>{nextMus();e.target.blur()};/* Klick byter röst, sista steget stänger av */
 $('#bVoice').onclick=e=>{const l=voices(),k=l.indexOf(myVoice());if(!voice){voice=true;vName=l[0]?.name||''}else if(k<l.length-1)vName=l[k+1].name;else voice=false;store.set('voice',voice);store.set('vname',vName);lab();say(voice?'Hi! Do you like this voice?':'');e.target.blur()};
 $('#bFull').onclick=e=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().then(()=>navigator.keyboard?.lock?.(['Escape'])).catch(()=>{});e.target.blur()};
 /* I helskärm tar vissa webbläsare hand om Esc själva. Då öppnas menyn när helskärmen stängs. */
 addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&token&&!inLobby&&!paused)setPause(true)});
-$('#bPause').onclick=e=>{e.currentTarget.blur();menu()};$('#resume').onclick=()=>setPause(false);$('#quit').onclick=quit;
+$('#bPause').onclick=e=>{e.currentTarget.blur();menu()};$('#resume').onclick=()=>setPause(false);$('#quit').onclick=quit;$('#plvl').onclick=()=>{nextLvl();S.pop();pauseOpt()};$('#pmus').onclick=()=>{nextMus();S.pop();pauseOpt()};
 let mvT;addEventListener('mousemove',()=>{document.body.classList.add('mv');clearTimeout(mvT);mvT=setTimeout(()=>document.body.classList.remove('mv'),2500)});
 start3d().then(()=>hid.auto()).finally(()=>titleMsg());
 </script>
