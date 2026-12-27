@@ -124,10 +124,15 @@ body:has(#keys:not([hidden])) :is(#app,#cart,#cnt){bottom:calc(var(--p)*18)}body
 .tile{position:relative}.tile>.key.k{position:absolute;left:calc(var(--p)*3);top:calc(var(--p)*3);width:calc(var(--p)*16);height:calc(var(--p)*16);font-size:calc(var(--p)*17);box-shadow:inset 0 calc(var(--p)*-2) 0 #0003,0 0 0 var(--p) var(--ink)}
 #keys .dir{gap:calc(var(--p)*2.5)}#keys .dir .r{display:none}#keys .dir .key:has(s){width:calc(var(--p)*17);grid-template-columns:auto auto;justify-content:center;gap:calc(var(--p)*1)}#keys s{text-decoration:none;font:calc(var(--p)*7)/1 sans-serif}
 #tools #bPause{font-size:max(21px,calc(var(--p)*8))}
+/* konsolläget och knapptestet, se src/konsol.js */
+.konsol body:not(.mv),.konsol body:not(.mv) *{cursor:none}.konsol :is(#bVoice,#bMus,#bSnd,#bFull){display:none}.konsol #bPause .key{width:20px;height:14px;margin:0 5px 0 0;vertical-align:0;box-shadow:inset 0 2px 0 #ffffff90}
+.konsol #title .help{padding:calc(var(--p)*4) calc(var(--p)*9) calc(var(--p)*6);top:calc(var(--p)*108)}.konsol #title .row:not([hidden])+.help{top:calc(var(--p)*133)}
+#ktest{position:fixed;inset:0;z-index:9;background:#33203a;color:var(--cream);display:grid;place-content:center;justify-items:center;gap:calc(var(--p)*12)}#ktest h2{font-size:calc(var(--p)*28)}#ktest p{margin:0}#ktest>div{display:flex;gap:calc(var(--p)*16)}
+#ktest section{display:grid;justify-items:center;gap:calc(var(--p)*7);width:calc(var(--p)*80)}#ktest b{font-weight:400;color:var(--y)}#ktest small{font:inherit}#ktest section .key{width:calc(var(--p)*44);height:calc(var(--p)*14);margin:0;opacity:.35}#ktest section .key.r{width:calc(var(--p)*30);height:calc(var(--p)*30)}#ktest section .key.ner{opacity:1;outline:calc(var(--p)*2) solid var(--cream);outline-offset:var(--p)}
 </style>
 </head>
 <body>
-<canvas id="gl"></canvas><canvas id="fx"></canvas>
+<canvas id="gl"></canvas><canvas id="fx" hidden></canvas>
 <div id="app" hidden><main id="board"></main><section id="pods"></section></div><div id="curt"><i></i><i></i><div id="cart"></div></div><div id="keys" hidden></div><div id="toast" class="sub" role="status"></div>
 <div id="title"><h1 class="vh">Button Bonkers!</h1><p class="sub">The button-bashing party game for 1–4 players</p>
 <div class="row"><button id="go">Connect Buzz controllers</button><button id="kb" class="alt">Play with keyboard</button></div><p class="help" id="msg" role="status"></p></div>
@@ -141,7 +146,9 @@ window.MINI={"egg":"data:image/webp;base64,UklGRj5XAABXRUJQVlA4IDJXAADQDAGdASqQA
 const {sin,cos,PI,abs,min,max,random,round,floor}=Math,lerp=(a,b,k)=>a+(b-a)*k,ease=(dt,s)=>1-Math.exp(-dt*s);
 const INK='#33203a',CREAM='#fff8e4',COL={b:'#2f7df0',o:'#ff7a14',g:'#2fb84f',y:'#ffd02e',r:'#ff3a2a'},DK={b:'#1a4aa8',o:'#b84a04',g:'#17722f',y:'#c08a10',r:'#a01420'},LT={b:'#8dbcff',o:'#ffb45c',g:'#8ce89a',y:'#fff2a8',r:'#ff9a8a'};
 let cv,g,H=225,WD=400,S=4,K=2,T=0,bgc,flashI=0,flashC='#fff',shakeT=0,dark=0,darkTo=0,camY=0,camTo=0;
-const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},ctx=c=>c.getContext('2d',{willReadFrequently:false});
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},ctx=c=>c.getContext('2d',{willReadFrequently:false}),
+/* Duk som ska läsas av. Den ligger i vanligt minne, så att avläsningen inte väntar på grafikkretsen. */
+lasCtx=c=>c.getContext('2d',{willReadFrequently:true});
 /* ---- ritverktyg ---- */
 /* D = täthet: så många små rutor går det på en logisk pixel. Allt nedan ritas i den tätheten. */
 let D=2;const sn=v=>round(v*D)/D;
@@ -155,7 +162,7 @@ function grad(q,x,y,w,h,cols){const w0=w,h0=h;w=round(w*D);h=round(h*D);const c=
 /* rastrerat sken: var tredje, varannan eller alla rutor beroende pa avstand */
 const glows={};function glow(q,x,y,r,c,v=1){r=round(r);const k=r+c+(v*4|0);let s=glows[k];if(!s){s=glows[k]=mk(r*2,r*2);const z=ctx(s);z.fillStyle=c;for(let j=0;j<r*2;j++)for(let i=0;i<r*2;i++){const d=Math.hypot(i-r+.5,j-r+.5)/r;if(d<1&&(1-d)*(1-d)*18*v>BAY[(j&3)*4+(i&3)])z.fillRect(i,j,1,1)}}q.drawImage(s,round(x)-r,round(y)-r)}
 /* Pixeltext i Jersey 10. Bokstäverna läses av i typsnittets eget rutnät och ritas upp med rundade hörn. */
-const msk={};function mask(t,px=56/3){const key=px+t;let m=msk[key];if(m)return m;const c=mk(4,4),z=ctx(c),F=px+'px Jersey',h=ceil(px*1.3)+2,b=ceil(px*.95)+1;z.font=F;const tw=z.measureText(t).width,w=ceil(tw)+4;c.width=w;c.height=h;z.font=F;z.textBaseline='alphabetic';z.fillText(t,2,b);const d=z.getImageData(0,0,w,h).data,a=new Uint8Array(w*h);for(let i=0;i<a.length;i++)a[i]=d[i*4+3]>127?1:0;return msk[key]={w,h,a,b,tw}}
+const msk={};function mask(t,px=56/3){const key=px+t;let m=msk[key];if(m)return m;const c=mk(4,4),z=lasCtx(c),F=px+'px Jersey',h=ceil(px*1.3)+2,b=ceil(px*.95)+1;z.font=F;const tw=z.measureText(t).width,w=ceil(tw)+4;c.width=w;c.height=h;z.font=F;z.textBaseline='alphabetic';z.fillText(t,2,b);const d=z.getImageData(0,0,w,h).data,a=new Uint8Array(w*h);for(let i=0;i<a.length;i++)a[i]=d[i*4+3]>127?1:0;return msk[key]={w,h,a,b,tw}}
 /* f gånger så stor. Bara utåtgående hörn rundas, så att hålen i a, e och B förblir öppna. */
 const upM={};function upp(t,f){const k=f+t;if(upM[k])return upM[k];const{w,h,a}=mask(t),W=w*f,o=new Uint8Array(W*h*f),g=(x,y)=>x<0||y<0||x>=w||y>=h?0:a[y*w+x],r=f*.92;for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!g(x,y))continue;const u=g(x,y-1),d=g(x,y+1),l=g(x-1,y),e=g(x+1,y);for(let j=0;j<f;j++)for(let i=0;i<f;i++){let X_=0,Y=0;if(i+.5<r&&!l)X_=r-i-.5;else if(f-i-.5<r&&!e)X_=r-(f-i-.5);if(j+.5<r&&!u)Y=r-j-.5;else if(f-j-.5<r&&!d)Y=r-(f-j-.5);if(f>1&&X_&&Y&&X_*X_+Y*Y>r*r)continue;o[(y*f+j)*W+x*f+i]=1}}return upM[k]={w:W,h:h*f,a:o,b:mask(t).b*f}}
 const paintM=(z,m,c,x,y)=>{z.fillStyle=c;for(let j=0;j<m.h;j++){let a=-1;for(let i=0;i<=m.w;i++){const v=i<m.w&&m.a[j*m.w+i];if(v&&a<0)a=i;else if(!v&&a>=0){z.fillRect(x+a,y+j,i-a,1);a=-1}}}};
@@ -203,7 +210,7 @@ const POSE={press:'idle',soot:'jolt'},figOf=(k,pose)=>IMG[k][POSE[pose]||pose]||
 /* Föremål och bakgrunder är också bilder (BILD, från bilder.py). pic ger en frilagd bild i spelets täthet.
    skala: logiska pixlar per källpixel. o.farg byter ut rött mot en annan färg. */
 const PIC={},loadPics=()=>Promise.all(Object.entries(BILD).map(async([n,[d,ox,oy]])=>{const im=new Image;im.src='data:image/webp;base64,'+d;await im.decode();PIC[n]={im,ox,oy}}));
-function pic(n,z,o={}){const e=o.r||K,tn=o.r?null:TINT[world.mil],key='p'+[n,z,e,o.farg||'',o.guld||'',tn?world.mil:''];let c=cache[key];if(c)return c;const m=PIC[n],w=ceil(m.im.width*z*e)+2,h=ceil(m.im.height*z*e)+2;c=mk(w,h);const q=ctx(c);q.imageSmoothingEnabled=true;q.imageSmoothingQuality='high';q.drawImage(m.im,1,1,m.im.width*z*e,m.im.height*z*e);const d=q.getImageData(0,0,w,h),D_=d.data,F=o.farg&&[mix(o.farg,'#1c1430',.45),o.farg,mix(o.farg,'#ffffff',.45)].map(hex);
+function pic(n,z,o={}){const e=o.r||K,tn=o.r?null:TINT[world.mil],key='p'+[n,z,e,o.farg||'',o.guld||'',tn?world.mil:''];let c=cache[key];if(c)return c;const m=PIC[n],w=ceil(m.im.width*z*e)+2,h=ceil(m.im.height*z*e)+2;c=mk(w,h);const q=ctx(c),l_=lasCtx(mk(w,h));l_.imageSmoothingEnabled=true;l_.imageSmoothingQuality='high';l_.drawImage(m.im,1,1,m.im.width*z*e,m.im.height*z*e);const d=l_.getImageData(0,0,w,h),D_=d.data,F=o.farg&&[mix(o.farg,'#1c1430',.45),o.farg,mix(o.farg,'#ffffff',.45)].map(hex);
  const GU=o.guld&&['#5c2c14','#b8641c','#f0a428','#ffd848','#fff8c0'].map(hex);for(let i=0;i<D_.length;i+=4){D_[i+3]=D_[i+3]>112?255:0;if(GU){const l=(D_[i]*.35+D_[i+1]*.5+D_[i+2]*.15)/255,lo=n=='agg'?.45:.08,hi=n=='agg'?.97:.6,v=max(0,min(3.999,(l-lo)/(hi-lo)*4)),a=GU[v|0],b=GU[(v|0)+1];if(l>.24||n!='agg')for(let j=0;j<3;j++)D_[i+j]=a[j]+(b[j]-a[j])*(v%1);continue}if(F&&D_[i]>90&&D_[i]>D_[i+1]*1.7&&D_[i]>D_[i+2]*1.5){const v=min(1,max(0,(D_[i]-90)/160))*2,a=F[v|0],b=F[min(2,(v|0)+1)],u=v%1;for(let j=0;j<3;j++)D_[i+j]=a[j]+(b[j]-a[j])*u}}q.putImageData(d,0,0);if(tn){q.globalCompositeOperation='source-atop';q.fillStyle=tn;q.fillRect(0,0,w,h)}
  c.ox=m.ox*z+1/e;c.oy=m.oy*z+1/e;c.r=e;return cache[key]=c}
 /* Bakgrundsbild som täcker duken. Bildens rad yi hamnar på höjden ys. Ger skala och omräkning. */
@@ -384,7 +391,6 @@ const world={
   for(const e of emo){const s=seats[e.i];if(!s.show||!s.on)continue;const z=szOf(s),a=min(1,e.l*9),b=e.ms-e.l<.12?.6:1,k=(a<1?.4+a*.75:1)*b,hop=e.l<.5?-abs(sin(e.l*12))*3:0;put(q,emoS(e.k),s.cx+22*z,s.cy-headOf(s.k,'idle')*z-1+hop,1,k,k)}
   for(const p of pops){const u=p.l/p.ms,a=min(1,p.l*10),k=a<1?.5+a*.7:p.l<.2?1.2-(p.l-.1)*2:1;if(u>.82&&(p.l*30|0)%2)continue;put(q,p.m,max(-WD/2+p.m.lw/2+2,min(WD/2-p.m.lw/2-2,p.x)),max(p.m.lh/2+1,p.y-18*(1-(1-u)**3)),1,k,k)}
   if(flashI>.03){q.globalAlpha=min(.85,flashI);R(q,-WD,-9,WD*2,H+20,flashC);q.globalAlpha=1}},
- perf(){},
  puff(c,r_){const D0=D;D=1;try{return spr('puff'+c+r_,r_*2+6,r_*2+6,r_+3,r_+3,q=>{blob(q,0,0,r_,r_*.92,ramp(c));blob(q,-r_*.3,-r_*.35,r_*.45,r_*.35,mix(c,'#ffffff',.3),{flat:1})})}finally{D=D0}},
  frame(){const D0=D;D=2;try{const o=mk(128,96),q=ctx(o);q.scale(2,2);const w=64,h=48;R(q,1,2,w-2,h-3,INK);R(q,2,1,w-4,h-2,INK);plank(q,2,2,w-4,8,3);plank(q,2,h-10,w-4,8,8);for(const x of[2,w-10]){q.save();q.translate(x+8,2);q.rotate(PI/2);plank(q,0,0,h-4,8,x+4);q.restore()}R(q,10,10,w-20,h-20,INK);R(q,11,11,w-22,h-22,'#fff8e4');R(q,11,11,w-22,1.5,'#e8cfa0');R(q,11,h-13,w-22,2,'#f0dcb0');for(const x of[6,w-6])for(const y of[6,h-6]){disc(q,x,y,3,INK);disc(q,x,y,2.4,'#c89038');disc(q,x-.5,y-.6,1.3,'#ffe89c')}return o.toDataURL()}finally{D=D0}},
  portraits(){return P8.map((c,k)=>{const o=mk(72,78),q=ctx(o),s=man(k,'idle',0,0,1,3*.62*(k==0||k==3?1.05:1));q.drawImage(s,36-s.ox*s.r+(k==0?6:0),78+[84,42,44,82,74,54,66,70][k]*1-s.oy*s.r);return o.toDataURL()})},
@@ -666,6 +672,15 @@ if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>lab();
 function say(t){if(!('speechSynthesis'in window))return;speechSynthesis.cancel();if(!voice||!sound||!t)return;const v=myVoice();if(!v)return;
  const u=new SpeechSynthesisUtterance(t.replace(/…/g,','));u.voice=v;u.lang=v.lang;u.rate=1.04;u.pitch=1.03;speechSynthesis.speak(u)}
 
+/* ---------- Inmatning ----------
+   Alla källor (WebHID, tangentbordet och Radxans tjänst i src/konsol.js) skickar samma händelse hit:
+   {player:1-4, button:'red'|'blue'|'orange'|'green'|'yellow', pressed:true|false, keyboard:true för tangentbordet} */
+const FARG={r:'red',b:'blue',o:'orange',g:'green',y:'yellow'},KNAPP=Object.fromEntries(Object.entries(FARG).map(([k,v])=>[v,k])),nere=[{},{},{},{}];
+function input({player,button,pressed,keyboard=false},now=performance.now()){const i=player-1,b=KNAPP[button];if(!P[i]||!b)return;if(pressed)nere[i][b]=now;else delete nere[i][b];if(knappTest(i,b,pressed))return;
+ if(!pressed)return release(i,b);P[i].kb=keyboard;if(keyboard)keyRow();down(i,b,now)}
+/* Släpp först, sedan tryck i slumpad ordning: ingen plats gynnas vid exakt samtidiga tryck */
+function inputs(ev){const now=performance.now();ev.filter(e=>!e.pressed).forEach(e=>input(e,now));shuffle(ev.filter(e=>e.pressed)).forEach(e=>input(e,now))}
+
 /* ---------- Buzz-kontroller via WebHID ----------
    In:  5 byte, knapparna ligger i byte 2-4, fem bitar per handkontroll: röd, gul, grön, orange, blå.
    Ut:  7 byte, [0, lampa1, lampa2, lampa3, lampa4, 0, 0] med 0xFF för tänd. */
@@ -674,16 +689,15 @@ const isBuzz=d=>/buzz/i.test(d.productName)||FILTERS.some(f=>f.vendorId==d.vendo
 const hid={dev:null,prev:0,busy:false,sent:'',
  async open(d){if(!d||this.dev)return !!this.dev;try{if(!d.opened)await d.open()}catch(e){this.err=e;return false}
   this.dev=d;this.prev=0;this.sent='';this.ledFail=0;d.oninputreport=e=>this.read(e.data);$('#bHid').hidden=true;pushLamps();keyRow();return true},
- read(v){if(v.byteLength<5)return;const s=v.getUint8(2)|v.getUint8(3)<<8|(v.getUint8(4)&15)<<16,nw=s&~this.prev,up=this.prev&~s;this.prev=s;for(let i=0;i<20;i++)if(up>>i&1)release(i/5|0,BITS[i%5]);if(!nw)return;
-  const now=performance.now(),ev=[];for(let i=0;i<20;i++)if(nw>>i&1)ev.push([i/5|0,BITS[i%5]]);
-  for(const[a,b]of shuffle(ev)){P[a].kb=false;down(a,b,now)}},           // slumpad ordning: ingen plats gynnas vid exakt samtidiga tryck
+ lost(d){if(d!==this.dev)return;this.dev=null;nere.forEach((n,i)=>Object.keys(n).forEach(b=>input({player:i+1,button:FARG[b],pressed:false})));$('#bHid').hidden=konsol;keyRow();if(token&&!inLobby)setPause(true,'The controllers were disconnected. Plug the USB cable back in and the game will find them.');if(!token)titleMsg()},
+ async found(d){if(await this.open(d)){$('#pmsg').textContent='The controllers are back!';titleMsg()}},
+ read(v){if(v.byteLength<5)return;const s=v.getUint8(2)|v.getUint8(3)<<8|(v.getUint8(4)&15)<<16,nw=s&~this.prev,up=this.prev&~s;this.prev=s;const ev=[];for(let i=0;i<20;i++)if((up|nw)>>i&1)ev.push({player:(i/5|0)+1,button:FARG[BITS[i%5]],pressed:!!(nw>>i&1)});inputs(ev)},
  async leds(l){const key=l.map(Number).join('');if(!this.dev||this.busy||key==this.sent||this.ledFail>5)return;this.busy=true;
   try{await this.dev.sendReport(0,new Uint8Array([0,...l.map(x=>x?255:0),0,0]));this.sent=key;this.ledFail=0}catch(e){this.ledFail++}
   this.busy=false;pushLamps()},
  async auto(){if(!navigator.hid)return false;const d=(await navigator.hid.getDevices()).find(isBuzz);return this.open(d)},
  async ask(all){const d=await navigator.hid.requestDevice({filters:all?[]:FILTERS});return d.length?this.open(d.find(isBuzz)||d[0]):null}};
-if(navigator.hid){navigator.hid.addEventListener('disconnect',e=>{if(e.device!==hid.dev)return;hid.dev=null;$('#bHid').hidden=false;keyRow();if(token&&!inLobby)setPause(true,'The controllers were disconnected. Plug the USB cable back in and the game will find them.')});
- navigator.hid.addEventListener('connect',async e=>{if(isBuzz(e.device)&&await hid.open(e.device)){$('#pmsg').textContent='The controllers are back!';titleMsg()}})}
+if(navigator.hid){navigator.hid.addEventListener('disconnect',e=>hid.lost(e.device));navigator.hid.addEventListener('connect',e=>{if(isBuzz(e.device))hid.found(e.device)})}
 
 /* ---------- Lampor ---------- */
 let ready3d=false,lamps=[0,0,0,0],pattern=null,pat0=0;
@@ -698,9 +712,8 @@ setInterval(()=>{hid.sent='';pushLamps()},3000);      // påminn kontrollerna om
 
 /* ---------- Klocka, tryck och paus ---------- */
 let token=null,cur=null,paused=false,pausedAt=0,inLobby=false;
-const phases=new Set();let last=performance.now();
-function loop(){requestAnimationFrame(loop);const now=performance.now(),raw=now-last,frz=stopT>0&&!paused,dt=(paused||frz?0:Math.min(100,raw))*slowK(raw);if(frz)stopT-=raw;last=now;if(ready3d){W.update(dt,now);place3d();W.render();if(!document.hidden&&!paused)W.perf(raw)}
- if(!paused)stepFx(dt);
+const phases=new Set();let last=performance.now(),fxDt=0;
+function loop(){requestAnimationFrame(loop);const now=performance.now(),raw=now-last,frz=stopT>0&&!paused,dt=(paused||frz?0:Math.min(100,raw))*slowK(raw);if(frz)stopT-=raw;last=now;if(ready3d){W.update(dt,now);if(takt.rita(raw)){place3d();W.render();if(!paused)stepFx(fxDt+dt);fxDt=0}else if(!paused)fxDt+=dt}
  if(pattern&&!paused){const l=pattern(Math.max(0,now-pat0)).map(Number);if(l.join()!=lamps.join()){lamps=l;pushLamps()}}
  for(const p of[...phases]){if(p.tok.dead){phases.delete(p);p.rej(p.tok);continue}p.t+=dt;if(p.tick&&!p.over)p.tick(p.t,p.done);if(p.botfn)for(const q of P)if(q.on&&(q.bot||p.demo)&&!p.over)p.botfn(q,p.t,(b,h)=>{if(p.over)return;if(h===undefined)press(q.i,b,performance.now(),1);else if(!!held[q.i][b]!=!!h){if(h){held[q.i][b]=1;press(q.i,b,performance.now(),1)}else release(q.i,b)}});if(p.t>=p.ms)p.done()}}
 /* Kör en fas: högst ms millisekunder, onPress(plats,knapp,tid,klar), tick(tid,klar) */
@@ -710,7 +723,7 @@ function phase(ms,onPress,tick,botfn){return new Promise((res,rej)=>{const p={ms
 const sleep=ms=>phase(ms);
 /* held[i].r är sant så länge knappen är nere. Riktiga knappar går via down/up, datorspelare sätter det själva. */
 let held=[{},{},{},{}];const down=(i,b,now)=>{P[i].seen=true;if(P[i].on&&!P[i].bot&&mode!='demo')held[i][b]=1;press(i,b,now)},release=(i,b)=>{held[i][b]=0};
-function press(i,b,now=performance.now(),ai=0){if(!token){/* startmenyn: rött startar, men ljudet kräver att någon har klickat eller tryckt på en tangent först */if(b=='r'&&now>homeAt+600&&navigator.userActivation?.hasBeenActive)begin();return}
+function press(i,b,now=performance.now(),ai=0){if(!token){/* startmenyn: rött startar, men ljudet kräver att någon har klickat eller tryckt på en tangent först */if(b=='r'&&now>homeAt+600&&(konsol||navigator.userActivation?.hasBeenActive))begin();return}
  if(paused){const t=now-pausedAt;if(b=='r'&&t>(quitAsk?400:1200))setPause(false);else if(b=='y'&&t>(quitAsk?400:1200))quit();else if(!quitAsk&&t>400){if(b=='b')$('#plvl').click();else if(b=='o')$('#pmus').click()}return}if(mode=='demo'&&!ai){if(P[i].on&&b=='r'&&skip&&now-skip.t0>1500)skip.go();return}if(!inLobby&&(!P[i].on||(P[i].bot&&!ai))){if(b=='r'&&token&&!P[i].join){P[i].join=true;toast('One more player joins in the next game')}return}
  if(P[i].on){P[i].seen=true;W.press(i,b)}if(cur&&!cur.over)cur.press(i,b,now)}
 /* Pausmenyn går att styra med mus, Esc och spelknappar: rött fortsätter, gult går till startmenyn efter en kontrollfråga. */
@@ -719,14 +732,14 @@ const pauseOpt=()=>{$('#plvl').innerHTML=key('b')+'Computers: '+LVL[lv][0];$('#p
 function pauseMenu(msg=''){pauseOpt();last=pausedAt=performance.now();$('#phead').innerHTML=bigImg(quitAsk?'Leave this game?':'Paused',quitAsk?5:7,'gld');$('#pmsg').textContent=msg;$('#pmsg').hidden=!msg;$('#resume').innerHTML=key('r')+(quitAsk?'Keep playing':'Continue');$('#quit').innerHTML=key('y')+(quitAsk?'Yes, leave':'Main menu')}
 function setPause(on,msg=''){if(on&&(!token||inLobby))return;paused=on;quitAsk=false;last=pausedAt=performance.now();$('#pause').hidden=!on;if(on)pauseMenu(msg);keyRow();if(on&&window.speechSynthesis)speechSynthesis.cancel()}
 function quit(){if(!token)return;if(!inLobby&&!quitAsk){quitAsk=true;pauseMenu('The points so far will be lost.');return keyRow()}goHome=true;setPause(false);token.dead=true}
-const menuBtn=()=>{$('#bPause').hidden=!token;$('#bPause').innerHTML='<kbd>Esc</kbd> '+(inLobby?'Main menu':'Menu')},menu=()=>inLobby?quit():setPause(!paused);
+const menuBtn=()=>{$('#bPause').hidden=!token;$('#bPause').innerHTML=(konsol?'Hold '+key('b',-1)+key('y',-1):'<kbd>Esc</kbd> ')+(inLobby?'Main menu':'Menu')},menu=()=>inLobby?quit():setPause(!paused);
 /* Tillbaka till startmenyn */
 function home(){goHome=inLobby=false;token=null;homeAt=performance.now();P.forEach(p=>{p.on=p.bot=p.ready=p.join=false;p.score=0});clean();allLamps(0);board('');how('');keyRow();menuBtn();$('#app').hidden=true;$('#title').hidden=false;$('#bHid').hidden=true;W.set('title');W.home();W.seatSet(P.map(()=>({show:false})));titleMsg()}
 const KEYS=[['Digit1','Digit2','Digit3','Digit4','Digit5'],['KeyQ','KeyW','KeyE','KeyR','KeyT'],['KeyA','KeyS','KeyD','KeyF','KeyG'],['KeyZ','KeyX','KeyC','KeyV','KeyB']];
 addEventListener('keydown',e=>{if(e.target.matches('input')){if(e.key=='Enter'||e.key=='Escape')e.target.blur();return}if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.code=='Escape')return token&&menu();if(e.code=='KeyP')return setPause(!paused);
- KEYS.forEach((r,i)=>{const k=r.indexOf(e.code);if(k>=0){e.preventDefault();P[i].kb=true;keyRow();keyDown(i,k,true);down(i,['r','b','o','g','y'][k])}})});
-addEventListener('keyup',e=>KEYS.forEach((r,i)=>{const k=r.indexOf(e.code);if(k>=0){keyDown(i,k,false);release(i,['r','b','o','g','y'][k])}}));addEventListener('blur',()=>held.forEach((h,i)=>{if(!P[i].bot)held[i]={}}));
+ if(e.code=='Escape')return $('#ktest')?testStang():token&&menu();if(e.code=='KeyP')return setPause(!paused);
+ KEYS.forEach((r,i)=>{const k=r.indexOf(e.code);if(k>=0){e.preventDefault();input({player:i+1,button:FARG[KO[k]],pressed:true,keyboard:true});keyDown(i,k,true)}})});
+addEventListener('keyup',e=>KEYS.forEach((r,i)=>{const k=r.indexOf(e.code);if(k>=0){keyDown(i,k,false);input({player:i+1,button:FARG[KO[k]],pressed:false,keyboard:true})}}));addEventListener('blur',()=>held.forEach((h,i)=>{if(!P[i].bot)held[i]={}}));
 
 /* ---------- Figurer och 3D ---------- */
 const NAMES=W.names;let PIX=[],ICON={};
@@ -734,20 +747,22 @@ const icon=k=>`<img class="ic" alt="" src="${ICON[k]}">`;
 
 async function start3d(){try{await Promise.all([document.fonts.load('14px Jersey'),W.load()]);W.init($('#gl'));W.set('title');W.seatSet(P.map(()=>({show:false})));PIX=W.portraits();ICON=W.icons();ready3d=true;addEventListener('resize',()=>{W.resize();fit();rowK='';keyRow()});fit();last=performance.now();requestAnimationFrame(loop)}
  catch(e){console.error(e);$('#msg').textContent='The graphics could not start. Reload the page.';throw e}}
-function place3d(){if(!token)return;const w=W.pt(W.podW(),0)[0]-W.pt(0,0)[0],px=W.pt(0,1)[1];P.forEach((p,i)=>{if(!p.el||p.el.hidden)return;const[a,b]=W.px(i,'desk'),[c,d]=W.px(i);p.el.style.setProperty('--pw',w|0);p.el.style.transform=`translate(${a}px,${b}px)`;p.nt.style.transform=`translate(${c}px,${Math.max(d,px*34,cardB)}px)`})}
+function place3d(){if(!token)return;const w=W.pt(W.podW(),0)[0]-W.pt(0,0)[0],px=W.pt(0,1)[1];P.forEach((p,i)=>{if(!p.el||p.el.hidden)return;const[a,b]=W.px(i,'desk'),[c,d]=W.px(i);stil(p.el,'--pw',w|0);stil(p.el,'transform',`translate(${a}px,${b}px)`);stil(p.nt,'transform',`translate(${c}px,${Math.max(d,px*34,cardB)}px)`)})}
+/* Sätter bara det som har ändrats, så att webbläsaren slipper räkna om stilen varje bild */
+const stil=(e,k,v)=>{const m=e.stil_||(e.stil_={});if(m[k]!==v){m[k]=v;e.style.setProperty(k,v)}};
 
 /* ---------- Effekter ---------- */
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,fx=$('#fx'),fc=fx.getContext('2d');let parts=[];
 let fk=1;const fit=()=>{const[w,h]=W.size;document.documentElement.style.setProperty('--curt','url('+W.leaves().toDataURL()+')');fx.width=w*2;fx.height=h*2;fk=W.pt(0,1)[1]/2;fx.style.width=w*2*fk+'px';fx.style.height=h*2*fk+'px';document.documentElement.style.setProperty('--frame','url('+W.frame()+')')};
 const CONF=['#ff3a2a','#2f7df0','#ff7a14','#2fb84f','#ffd02e','#fff8e4'];
-function burst(x,y,n,o={}){if(calm)return;const u=innerHeight/900;for(let i=0;i<n;i++){const a=o.up?rnd(-2.5,-.64):rnd(0,6.283),s=rnd(.2,1)*(o.v||520)*u;
+function burst(x,y,n,o={}){if(calm)return;fx.hidden=false;if(takt.halv)n=Math.ceil(n*.6);const u=innerHeight/900;for(let i=0;i<n;i++){const a=o.up?rnd(-2.5,-.64):rnd(0,6.283),s=rnd(.2,1)*(o.v||520)*u;
  parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,g:(o.g??900)*u,l:0,m:rnd(.5,1)*(o.life||1),c:pick(o.c||CONF),s:rnd(.5,1)*(o.size||14)*u,k:o.k||'r',r:rnd(0,6)})}if(n>11&&!o.up)parts.push({x,y,vx:0,vy:0,g:0,l:0,m:.32,c:'#fff',s:(o.v||520)*u*.17,k:'o'});if(parts.length>900)parts.splice(0,parts.length-900)}
 function stepFx(dt){if(!parts.length)return;fc.clearRect(0,0,fx.width,fx.height);dt/=1000;parts=parts.filter(p=>(p.l+=dt)<p.m&&p.y<innerHeight+40);
  for(const p of parts){p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;const f=1-p.l/p.m,x=p.x/fk|0,y=p.y/fk|0;fc.fillStyle=p.c;
   if(p.k=='o'){const z=p.s/fk*(1-f*f)+3,w=Math.max(1,f*7|0);for(let a=0;a<40;a++)fc.fillRect(x+Math.cos(a*.157)*z-w/2|0,y+Math.sin(a*.157)*z*.8-w/2|0,w,w);if(f>.6)for(let a=0;a<4;a++){const c=Math.cos(a*1.571),q=Math.sin(a*1.571);for(let d=0;d<z*1.3;d+=2){const h=Math.max(1,5-d/z*4|0);fc.fillRect(x+c*d-h/2|0,y+q*d-h/2|0,h,h)}}}
   else if(p.k=='s'){const m=W.puff(p.c,Math.max(1,Math.round(p.s/fk/2*(1.35-f*.8)*(f<.25?f*4:1))));fc.drawImage(m,x-m.width/2|0,y-m.height/2|0)}
   else if(p.k=='c'){const z=Math.max(1,Math.round(p.s*1.3/fk*f)),e=z>>2;fc.fillRect(x-(z>>1)+e,y-(z>>1),z-2*e,z);fc.fillRect(x-(z>>1),y-(z>>1)+e,z,z-2*e);if(z>4){fc.fillStyle='#ffffff90';fc.fillRect(x-(z>>1)+e,y-(z>>1)+1,z>>2,z>>2)}}else{const z=Math.max(1,Math.round(p.s/fk));fc.fillRect(x,y,z,Math.max(1,Math.round(z*Math.abs(Math.cos(p.l*8+p.r)))))}}
- fc.globalAlpha=1;if(!parts.length)fc.clearRect(0,0,fx.width,fx.height)}
+ fc.globalAlpha=1;if(!parts.length){fc.clearRect(0,0,fx.width,fx.height);fx.hidden=true}}
 const cheer=(i,n=26)=>burst(...W.px(i,'body'),n,{up:1,v:650});
 function shake(){if(!calm)W.shake(1)}
 function confetti(){for(let i=0;i<7;i++)setTimeout(()=>{if(!paused){burst(innerWidth*rnd(.05,.95),innerHeight*.12,45,{v:420,g:330,life:3.4,size:18})}},i*350)}
@@ -859,6 +874,63 @@ let zT;const closeUp=(i,k=1.5,ms=900)=>{if(calm)return;const s=W.seat(i);W.zoom(
 const toy=(i,b)=>{const k=CK.indexOf(b);if(k<0||!P[i].on)return;W.kick(i,[.34,-.2,.24,-.3][k]);W.emote(i,['note','laugh','heart','star'][k]);k==1?S.duck():S.boing();talk(i,1);cheer(i,4)};
 /* Någon annan skrattar när det går illa för i */
 const laugh=(i,all)=>act().forEach(p=>{if(p.i!=i&&Math.random()<(all?.8:.35))setTimeout(()=>W.emote(p.i,'laugh',1300),rnd(120,420))}),gauso=p=>gauss()*210*(1.2-sk(p));
+
+/* ---------- Konsolläget ----------
+   Spelet startas på Radxan med ?konsol i adressen, från radxa/server.py. Då kommer knapptrycken från den lokala
+   tjänsten, startmenyn styrs med Buzz och ritningen anpassar takten efter vad datorn orkar.
+   Utan ?konsol, alltså i den vanliga HTML-filen, är allt som förut. */
+const VAL=new URLSearchParams(location.search),konsol=VAL.has('konsol');if(konsol)document.documentElement.classList.add('konsol');
+const skicka=(vag,data)=>fetch(vag,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(r=>{if(!r.ok)throw Error(vag+' '+r.status)});
+
+/* ---- Ritningens takt ----
+   Hinner datorn inte 60 bilder/s i en scen ritas varannan bild i stället. Jämna 30 känns bättre än ojämna 45.
+   Tryck och spelregler räknas alltid i full takt. Scenen kommer ihåg sitt läge till nästa gång. */
+const takt={halv:false,udda:false,tung:{},scen:'',n:0,sum:0,trog:0,
+ rita(raw){if(!konsol)return true;const s=W.cur?.name||'';if(s!=this.scen){this.scen=s;this.halv=!!this.tung[s];this.n=this.sum=this.trog=0}
+  if(!document.hidden&&raw<250){this.sum+=raw;if(++this.n==90){this.trog=this.sum/90>20?this.trog+1:0;this.n=this.sum=0;if(this.trog>1&&!this.halv)this.halv=this.tung[s]=true}}
+  this.udda=!this.udda;const nu=!this.halv||this.udda;matare.bild(raw,nu);return nu}};
+
+/* ---- Mätning ---- Skickas till tjänstens logg var tionde sekund, så att farten går att läsa över SSH. */
+const matare={d:[],sen:0,start:0,
+ bild(raw,ritad){this.sen+=raw;if(!ritad)return;this.d.push(this.sen);this.sen=0;const nu=performance.now();if(!this.start)this.start=nu;if(!this.tyst&&nu-this.start>10000)this.sand()},
+ svar(){const d=[...this.d].sort((a,b)=>a-b),s=d.reduce((a,b)=>a+b,0);this.d=[];this.start=0;return d.length?{scen:takt.scen,fps:+(d.length*1000/s).toFixed(1),p95:+d[d.length*.95|0].toFixed(1),max:+d.at(-1).toFixed(0),halv:takt.halv}:null},
+ sand(){const m=this.svar();if(m)skicka('/matning',{...m,spel:document.body.dataset.game||'',ljud:ac?.state||'av'}).catch(()=>{})}};
+const grafik=()=>{try{const g=document.createElement('canvas').getContext('webgl'),x=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER)}catch{return 'WebGL saknas'}};
+
+/* ---- Buzz genom den lokala tjänsten ---- Tjänsten ser ut som en WebHID-enhet för resten av spelet. */
+let buzzLage='soker';
+const buzz={productName:'Buzz via evdev',opened:true,sendReport:(id,d)=>skicka('/lampor',{lampor:[...d.slice(1,5)].map(x=>x?1:0)})};
+function lyssna(){const k=new EventSource('/handelser');
+ k.onmessage=e=>{const m=JSON.parse(e.data);if(m.knappar)return inputs(m.knappar);if(m.enhet){buzzLage=m.enhet;m.enhet=='ansluten'?hid.found(buzz):hid.lost(buzz);if(!token)titleMsg()}};
+ k.onerror=()=>{buzzLage='soker';hid.lost(buzz)}}
+
+/* ---- Menyn från soffan ---- Håll blått och gult på samma kontroll i en och en halv sekund. */
+let menyKlar=true;
+setInterval(()=>{const nu=performance.now(),h=nere.some(n=>n.b&&n.y&&nu-Math.max(n.b,n.y)>1500);if(!h){if(!nere.some(n=>n.b&&n.y))menyKlar=true;return}if(!menyKlar)return;menyKlar=false;if($('#ktest'))testStang();else if(token&&!paused)menu()},100);
+function konsolTitel(t){const m=$('#msg'),r=$('#title .row');r.hidden=buzzLage!='saknar stod';$('#go').textContent='Connect Buzz controllers';
+ m.innerHTML=t?esc(t):hid.dev?`${key('r',-1)} Press red to start &nbsp; ${key('y',-1)} Test the buttons`:{nekad:'The controllers are connected, but the game may not read them. Run the installation again.','saknar stod':'Preview on this computer. Connect the controllers here, or press 1 on the keyboard.'}[buzzLage]||'Plug in the USB cable for the Buzz controllers.'}
+
+/* ---- Knapptest ---- Gult på startmenyn. Visar varje knapp, tryckningens längd och lampan. */
+function testOppna(){const e=document.createElement('div');e.id='ktest';e.innerHTML=`<h2>Button test</h2><div>${[0,1,2,3].map(i=>`<section data-i="${i}"><b>Player ${i+1}</b>${[...KO].map(c=>`<i class="key ${c}" data-b="${c}"></i>`).join('')}<small>&nbsp;</small></section>`).join('')}</div><p>Red lights the lamp. Hold ${key('b',-1)}${key('y',-1)} to leave.</p>`;document.body.append(e);setLamps([0,0,0,0])}
+function testStang(){$('#ktest').remove();setLamps([0,0,0,0]);homeAt=performance.now()}
+function knappTest(i,b,pa){const e=$('#ktest');if(!e){if(konsol&&pa&&b=='y'&&!token&&ready3d&&performance.now()>homeAt+600){testOppna();return true}return false}
+ const s=e.querySelector(`[data-i="${i}"]`);s.querySelector(`[data-b="${b}"]`).classList.toggle('ner',pa);if(pa)s.querySelector('small').textContent=FARG[b];if(b=='r')lamp(i,pa);return true}
+
+/* ---- Uppvärmning ---- Figurer och föremål räknas fram första gången de syns. Här görs det innan spelet börjar. */
+const SCENER=['studio','quiz','vote','storm','bomb','mole','memo','mix','mines','twos','snake','tower','clock','safe','run','egg','chute','log','bridge','final'];
+function stallIn(n){const s=W.set(n,{goal:3}),a=[0,1,2,3];try{if(n=='bomb'){s.color('o');s.hold(0)}s.start?.(a);if(n=='egg'){s.look('up');a.forEach(i=>s.w[i]={f:.3,go:1,back:0,sp:1,egg:1})}s.board?.(a);s.jump?.(a)}catch{}return s}
+async function varm(){const m=$('#msg'),L=['','happy','sad'];matare.tyst=true;homeAt=Infinity;
+ for(let j=0;j<SCENER.length;j++){m.textContent=`Loading ${Math.round(j/SCENER.length*100)} %`;await new Promise(r=>setTimeout(r));
+  for(const k of[0,4]){W.seatSet([0,1,2,3].map(i=>({show:true,on:true,ch:i+k,lead:i==0})));W.home();stallIn(SCENER[j]);L.forEach((l,x)=>{for(let i=0;i<4;i++)W.mood(i,l);try{for(let f=0;f<3;f++){W.update(120,performance.now()+x*400+f*130);W.render()}}catch{}})}}
+ for(let i=0;i<4;i++)W.mood(i,'');W.home();W.set('title',{fresh:1});W.seatSet(P.map(()=>({show:false})));takt.tung={};takt.halv=matare.tyst=false}
+
+/* Provkörning av grafiken: varje scen i några sekunder. Startas av radxa/aktivera.py matning. */
+async function provkor(){matare.tyst=true;const ut=[];for(const n of['title',...SCENER]){W.seatSet([0,1,2,3].map(i=>({show:true,on:true,ch:i,lead:i==0})));W.home();stallIn(n);$('#msg').textContent='Measuring '+n;await new Promise(r=>setTimeout(r,500));matare.svar();await new Promise(r=>setTimeout(r,3000));takt.halv=false;const m=matare.svar();if(m)ut.push({...m,scen:n})}
+ await skicka('/matning',{prov:VAL.get('matning'),grafik:grafik(),skarm:innerWidth+'x'+innerHeight,duk:$('#gl').width+'x'+$('#gl').height,scener:ut});matare.tyst=false}
+
+async function konsolStart(){addEventListener('error',e=>skicka('/matning',{fel:e.message+' '+(e.error?.stack||'').split('\n')[1]}).catch(()=>{}));
+ await varm();if(VAL.has('matning')){takt.rita=raw=>{matare.bild(raw,true);return true};takt.halv=false;await skicka('/klar',{grafik:grafik()});return provkor().then(()=>{W.set('title',{fresh:1});W.seatSet(P.map(()=>({show:false})))})}
+ homeAt=performance.now();lyssna();await skicka('/klar',{grafik:grafik()}).catch(()=>{})}
 
 /* ---------- Spelare ---------- */
 const P=[0,1,2,3].map(i=>({i,on:false,bot:false,ch:i,name:'',score:0,ready:false,st:{}}));
@@ -1331,12 +1403,12 @@ async function main(){for(;;){token={dead:false};phases.clear();cur=null;try{awa
 /* ---------- Startsida ---------- */
 const EMBED='This is a preview, and it is not allowed to use USB. Download the file and open it directly in Chrome or Edge.';
 const blocked=()=>{const f=document.permissionsPolicy||document.featurePolicy;return !!navigator.hid&&(window.top!==window||!!f&&f.features().includes('hid')&&!f.allowsFeature('hid'))};
-function titleMsg(t){const m=$('#msg');if(t)m.textContent=t;else if(blocked())m.textContent=EMBED;else if(!navigator.hid)m.textContent='This browser cannot talk to the controllers. Open the file in Chrome or Edge on a computer. The keyboard still works.';
+function titleMsg(t){const m=$('#msg');if(konsol)return konsolTitel(t);if(t)m.textContent=t;else if(blocked())m.textContent=EMBED;else if(!navigator.hid)m.textContent='This browser cannot talk to the controllers. Open the file in Chrome or Edge on a computer. The keyboard still works.';
  else if(hid.dev){m.textContent='The controllers are connected.'+(homeAt?' Press red to start.':'');$('#go').textContent='Start'}else m.textContent='Plug in the USB cable, click the button and pick Buzz in the list.'}
 async function connect(){if(hid.dev)return true;if(!navigator.hid){titleMsg();return false}
  try{const r=await hid.ask(connect.all);if(r)return true;connect.all=true;
   titleMsg(r===false?'The controllers were found but could not be opened. Close other programs that use them. Linux needs read access to /dev/hidraw.':'No controller was picked. Was Buzz not in the list? Click again to show all USB devices.')}catch(e){titleMsg(e.name=='SecurityError'||e.name=='NotAllowedError'?(window.top!==window?EMBED:'The browser blocked USB access ('+e.message+'). Open the file directly in Chrome or Edge and try again.'):'Could not connect: '+e.message)}return false}
-function begin(){if(token||!ready3d)return;ac=ac||new(window.AudioContext||webkitAudioContext)();$('#title').hidden=true;$('#app').hidden=false;$('#bHid').hidden=!!hid.dev||!navigator.hid;buildPods();wake();last=performance.now();S.fan();main()}
+function begin(){if(token||!ready3d)return;ac=ac||new(window.AudioContext||webkitAudioContext)();$('#title').hidden=true;$('#app').hidden=false;if(ac.state=='suspended')ac.resume();$('#bHid').hidden=konsol||!!hid.dev||!navigator.hid;buildPods();wake();last=performance.now();S.fan();main()}
 let wl;async function wake(){try{wl=await navigator.wakeLock.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true);else if(token)wake()});
 $('#go').onclick=async()=>{if(await connect())begin()};$('#kb').onclick=begin;
@@ -1349,7 +1421,7 @@ $('#bFull').onclick=e=>{document.fullscreenElement?document.exitFullscreen():doc
 addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&token&&!inLobby&&!paused)setPause(true)});
 $('#bPause').onclick=e=>{e.currentTarget.blur();menu()};$('#resume').onclick=()=>setPause(false);$('#quit').onclick=quit;$('#plvl').onclick=()=>{nextLvl();S.pop();pauseOpt()};$('#pmus').onclick=()=>{nextMus();S.pop();pauseOpt()};
 let mvT;addEventListener('mousemove',()=>{document.body.classList.add('mv');clearTimeout(mvT);mvT=setTimeout(()=>document.body.classList.remove('mv'),2500)});
-start3d().then(()=>hid.auto()).finally(()=>titleMsg());
+start3d().then(()=>konsol?konsolStart():hid.auto()).finally(()=>titleMsg());
 </script>
 </body>
 </html>

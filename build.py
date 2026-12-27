@@ -32,6 +32,7 @@ def main():
         'FIGS': text('figs.js') + text('bilder.js') + text('miniatyrer.js'),
         'CORE': text('core.js'),
         'JUICE': text('juice.js'),
+        'KONSOL': text('konsol.js'),
         'G5': text('games.js'),
         'MUSIC': text('music.js') + '\nconst MUSIK=' + json.dumps(musik) + ';',
         'WORLD': text('world.js').replace('</script', '<\\/script'),

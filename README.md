@@ -24,6 +24,10 @@ Datorspelarna har fyra nivåer: Easy, Normal, Hard och Expert. Nivån ändras me
 
 Om Windows visar kontrollerna som "Standard USB HUB" med kod 31 har enheten fått fel drivrutin. Byt till "USB-indataenhet" i Enhetshanteraren.
 
+## Spelkonsol på Radxa
+
+Spelet kan köras i helskärm på en Radxa ROCK 4C+ vid TV:n och uppdateras från Windows med `.\publicera`. Se [`radxa/README.md`](radxa/README.md).
+
 ## Bygga
 
 ```
@@ -38,6 +42,7 @@ Kommandot läser `src/` och `musik/` och skriver `button-bonkers.html`. Det krä
 | `src/games.js` | De fem favoritspelen |
 | `src/core.js` | Musikspelare, demo, provrunda och påminnelser |
 | `src/juice.js` | Ljudeffekter, figurernas läten, slowmotion och reaktioner |
+| `src/konsol.js` | Konsolläget: tjänstens knappar, takt, mätning och knapptest |
 | `src/world.js` | All grafik, ritad på canvas, även rubrikerna |
 | `src/music.js` | Musiken, skriven som kod |
 | `src/data.js` | Frågor och andra texter |
@@ -74,7 +79,7 @@ npm run build
 npm test
 ```
 
-Testerna styr spelet i en webbläsare med simulerade Buzz-kontroller. Fler finns i `test/`, med användning överst i filerna: `hel.js` spelar hela matcher, `niva.js` mäter hur svåra datorspelarna är, `mangd.js` mäter speltider och `ljud.js` mäter ljudnivåer. Skärmbilder hamnar i `test/shots/`.
+Testerna styr spelet i en webbläsare med simulerade Buzz-kontroller. Fler finns i `test/`, med användning överst i filerna: `hel.js` spelar hela matcher, `niva.js` mäter hur svåra datorspelarna är, `konsol.js` provar konsolläget (Linux), `mangd.js` mäter speltider och `ljud.js` mäter ljudnivåer. Skärmbilder hamnar i `test/shots/`.
 
 ## Kontrollernas USB-protokoll
 
