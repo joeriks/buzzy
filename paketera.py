@@ -28,16 +28,19 @@ def filer():
     ut['assets/style.css'] = build.fyll(re.sub(r'url\(data:font[^)]*\)', 'url(./jersey.woff2)', css[1]), delar).encode()
     mall = mall.replace(css[0], '<link rel="stylesheet" href="./assets/style.css">')
 
-    namn = iter(['bilder.js', 'varld.js', 'musik.js', 'spel.js'])
+    namn = iter(['figurer.js', 'bilder.js', 'varld.js', 'musik.js', 'spel.js'])
 
     def flytta(m):
         n = next(namn)
         ut['assets/' + n] = build.fyll(m[1], delar).encode()
         return f'<script src="./assets/{n}"></script>'
+    # Figurerna växer med varje ny animation och får en egen fil, så att ingen fil når menyns gräns
+    mall = mall.replace('%%FIGS%%', '%%FIGURER%%</script><script>%%BILDER%%')
+    delar['FIGURER'], delar['BILDER'] = build.text('figs.js'), build.text('bilder.js') + build.text('miniatyrer.js')
     mall = re.sub(r'<script>(.*?)</script>', flytta, mall, flags=re.S)
     # Konsolens klient ska laddas före spelet. Det är den enda absoluta sökvägen.
-    forst = '<script>window.KONSOL=true</script>\n<script src="/__buzz/buzz.js"></script>\n<script src="./assets/bilder.js">'
-    ut['index.html'] = mall.replace('<script src="./assets/bilder.js">', forst, 1).encode()
+    forst = '<script>window.KONSOL=true</script>\n<script src="/__buzz/buzz.js"></script>\n<script src="./assets/figurer.js">'
+    ut['index.html'] = mall.replace('<script src="./assets/figurer.js">', forst, 1).encode()
     return ut
 
 

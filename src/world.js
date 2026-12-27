@@ -64,6 +64,8 @@ const FU=78/368,IMG=[];
 const loadFigs=()=>Promise.all(FIGS.flatMap((f,k)=>{IMG[k]={};return Object.entries(f).map(async([p,[d,ox,oy,top]])=>{const im=new Image;im.src='data:image/webp;base64,'+d;await im.decode();IMG[k][p]={im,ox,oy,top}})}));
 /* Ett springsteg är sex bilder, run0 till run5: isättning, nedsjunken och i luften för varje ben. gang räknar steg. */
 const steg=s=>IMG[s.k]?.run0?'run'+floor(s.gang*6)%6:'run';
+/* De roliga rörelserna finns bara för figurer med kul-ark. Annars används närmaste vanliga pose. */
+const ANNARS={smyg:['smyg0','run'],broms:['broms','idle'],snubbel:['snubbel','jolt'],dans:['dans0','happy']},valj=(s,p)=>{const a=ANNARS[p[0]];return a&&!IMG[s.k]?.[a[0]]?[a[1],p[1]]:p};
 const POSE={press:'idle',soot:'jolt'},figOf=(k,pose)=>IMG[k][POSE[pose]||pose]||IMG[k].idle,headOf=(k,pose)=>figOf(k,pose).top*FU;
 /* sprite i duktäthet: r bildpixlar per spelpixel */
 /* Föremål och bakgrunder är också bilder (BILD, från bilder.py). pic ger en frilagd bild i spelets täthet.
@@ -187,24 +189,27 @@ function podium(q,x,y,c,lamp,push){const w=podW()/2;x=round(x);const B=c?['#c892
  const g=PAL.day.near;leaf(q,x-w+1,y+37,-2.4,11,g,.28);leaf(q,x-w+1,y+37,-.9,10,g,.28);leaf(q,x+w-1,y+38,-.7,11,g,.28);leaf(q,x+w-1,y+38,-2.2,10,g,.28);
  put(q,domeS(lamp?1:0,push>.3?1:0),x,y-3)}
 const lampGlow=(q,x,y)=>glow(q,x,y-8,38,'#ff5a3a',1);
-function pose(s,t){const run=t-s.runT<.32;if(/soot/.test(s.mood))return['soot',0];if(s.jolt>0)return['jolt',t*10&1];if(s.hold)return['hold',0];if(/happy/.test(s.mood))return['happy',t*5&1];if(/sad/.test(s.mood))return['sad',0];if(run)return['run',0];if(s.hit>0)return['press',0];return['idle',(t+s.ph)%3.7<.13?1:0]}
+function pose(s,t){const run=t-s.runT<.32;if(/soot/.test(s.mood))return['soot',0];if(s.jolt>0)return['jolt',t*10&1];if(s.hold)return['hold',0];if(/happy/.test(s.mood))return[s.win?'dans':'happy',t*5&1];if(/sad/.test(s.mood))return['sad',0];if(run)return['run',0];if(s.hit>0)return['press',0];return['idle',(t+s.ph)%3.7<.13?1:0]}
 const fz=()=>H<255?.82:.93,szOf=s=>s.win?s.big:s.free?(s.free.z||.76)*.93:s.lane?.64:fz();
 /* Figurernas rörelse. s.q är en fjäder: positiv = utsträckt, negativ = hoptryckt. world.kick knuffar till den. */
 const spin=(q,m,x,y,sx,sy,rot,flip)=>{const e=m.r;q.save();q.translate(round(x*e)/e,round(y*e)/e);if(flip)q.scale(-1,1);if(rot)q.rotate(rot);q.drawImage(m,-m.ox*sx,-m.oy*sy,m.width/e*sx,m.height/e*sy);q.restore()};
 /* Benen följer sträckan: ett helt steg är 26 pixlar, men aldrig så långsamt att figuren fryser eller så fort att det flimrar. */
-const gaSteg=(s,dx,dt)=>{const run=(s.free?.pose||pose(s,T))[0]=='run';if(!run){s.gang=0;return}const g=s.gang,v=dx/dt/(26*szOf(s));s.gang+=max(1.5,min(3.4,v))*dt;if(floor(g*2)!=floor(s.gang*2))world.damm?.(seats.indexOf(s))};
+const gaSteg=(s,dx,dt)=>{const p=s.k<0?'':valj(s,s.free?.pose||pose(s,T))[0],tyst=p=='smyg';if(p!='run'&&!tyst){s.gang=0;return}const g=s.gang,v=dx/dt/((tyst?22:26)*szOf(s));s.gang+=(tyst?max(1,min(2.2,v)):max(1.5,min(3.4,v)))*dt;if(!tyst&&floor(g*2)!=floor(s.gang*2))world.damm?.(seats.indexOf(s))};
 const shadow=(q,x,y,r,a=.24)=>{q.globalAlpha=a;disc(q,x,y,r,'#1c1430',max(2,r*.2));q.globalAlpha=1};
-function person(q,s,t){const[p,f]=s.free?.pose||pose(s,t),z=szOf(s),k=t+s.ph;let hop=0,sx=1,sy=1,rot=0,skugga=0;
+function person(q,s,t){const[p,f]=valj(s,s.free?.pose||pose(s,t)),z=szOf(s),k=t+s.ph;let hop=0,sx=1,sy=1,rot=0,skugga=0;
  if(s.lp!=p){if(s.lp)s.qv+=p=='happy'?5:p=='sad'?-3.4:p=='jolt'?5.5:p=='run'?2:p=='idle'?-1.6:2.4;s.lp=p}
  if(p=='happy'){const u=abs(sin(k*5.6));hop=u*11*z;sy+=u<.25?-.09+u*.36:.035;rot=sin(k*5.6)*.05}
  else if(p=='idle'){sy+=sin(k*2.7)*.014;sx-=sin(k*2.7)*.007;rot=sin(k*1.35)*.012}
  else if(p=='sad'){sy+=-.02+sin(k*1.7)*.014;rot=sin(k*1.7)*.025}
  else if(p=='hold'){sy+=sin(k*13)*.012;rot=sin(k*9)*.02}
  else if(p=='run'){const u=abs(sin(s.gang*PI*2));if(IMG[s.k].run0)skugga=u*8*z;else{hop=u*6*z;sy+=u*.08-.04;rot=.04+sin(s.gang*PI*2)*.05}}
+ else if(p=='smyg'){const u=abs(sin(s.gang*PI*2));hop=u*3*z;sy+=u*.05-.03;rot=-.02+u*.04}
+ else if(p=='broms'){rot=sin(k*40)*.012;sy-=.02}
+ else if(p=='dans'){const u=abs(sin(t*4.4));hop=u*7*z;sy+=u<.3?-.07+u*.25:.02;rot=sin(t*4.4)*.03}
  else if(p=='jolt'){hop=s.free?0:sin(min(1,1-s.jolt)*PI)*16;rot=sin(k*17)*.07}
  if(s.fly>0){const u=1-s.fly;hop+=sin(u*PI)*(H*.62);rot+=u*PI*4}sy+=s.q;sx-=s.q*.75;rot+=(s.free?.rot||0)+(s.tilt||0);if(s.free?.sy){sy*=s.free.sy;sx*=1+(1-s.free.sy)*.35}
  if(s.win||s.lane||(s.free&&!s.free.nosh))shadow(q,s.cx,s.free?.g??s.cy,19*z*(1-min(.5,(hop+skugga+max(0,(s.free?.g??s.cy)-s.cy))/90)));
- spin(q,man(s.k,p=='run'?steg(s):p,p=='run'?0:f,0,z),s.cx+(p=='hold'?(t*20&1)*.5:0),s.cy-hop,sx,sy,rot,s.free?.flip);
+ spin(q,man(s.k,p=='run'?steg(s):p=='smyg'?'smyg'+(IMG[s.k].smyg2?floor(s.gang*4)%4:floor(s.gang*2)%2):p=='dans'?'dans'+floor(t*4.4/PI)%2:p,p=='run'?0:f,0,z),s.cx+(p=='hold'?(t*20&1)*.5:0),s.cy-hop,sx,sy,rot,s.free?.flip);
  if(p=='soot')for(let i=0;i<5;i++){const u=(t*.55+i*.2)%1,x=s.cx+(i*17%40-20)*z+sin(t*2+i*2)*3,y=s.cy-(34+u*62)*z,r=(4+u*6)*z*(u>.8?(1-u)*5:1);if(r>1){disc(q,x,y,r+1,INK);disc(q,x,y,r,'#6c6478');disc(q,x-1,y-1,r*.6,'#948ca0')}}
  if(s.lead){const u=round(sin(t*3)*1.4);if(s.win||s.free||s.lane)put(q,starS(),s.cx,s.cy-hop-headOf(s.k,p)*z*sy-9+u,s.win?2:1);else s.star=u}}
 /* ---- varlden ---- */
@@ -341,7 +346,7 @@ let pz=0,lst='',jag=0;const LY=(k,n=ids.length||4)=>{const a=H*.52,b=H-13;return
   if(p=='struts_ner'&&sin(t*1.3)>.3)for(let i=0;i<4;i++){const v=(t*.9+i*.25)%1;R(q,x-46+cos(i*2.4)*v*12,y-10-sin(v*PI)*8,1,1,'#fce8b4')}
   const sg=jag>0?'':st=='up'?'!':st=='warn'?'?':'';if(sg){const b=1+u*.4;put(q,spr('bub'+sg,44,40,22,20,z=>{blob(z,2,0,13,12,'#ffffff',{flat:1});cap(z,-8,7,-14,12,4,1,'#ffffff',1);if(sg=='!'){R(z,0,-8,5,10,'#f0384c');R(z,0,4,5,4,'#f0384c')}else text(z,'?',3,1,2,'#f0485c',null)}),x+26,y-m.oy+(sg=='!'?14:16),1,b,b)}};
  return{w:{},gold:0,start(a){ids=a;this.gold=0;world.paint()},look(v){st=v},bg(q){const g_=backdrop(q,'falt',325,H*.428,{fall:[814,84,288,100]});for(let k=0;k<(ids.length||4);k++){const y=LY(k)+3;for(let x=x0()-6;x<x1();x+=10)R(q,x,y,4,.5,'#c89c5c')}const[ox,oy]=O(),b=pic('bo',.2);q.globalAlpha=.28;disc(q,ox-104,oy+34,36,INK,6);q.globalAlpha=1;put(q,b,ox-104,oy+16)},
-  update(dt,t){pz=max(0,pz-dt*4.5);const hit=ids.some(i=>this.w[i]?.back&&this.w[i].hit&&this.w[i].back>.55);if(hit&&!this.h0)jag=1;this.h0=hit;jag=max(0,jag-dt*(PIC.struts_run0?.95:1.5));nk=lerp(nk,st=='up'?1:st=='warn'?.5:0,ease(dt,st=='up'?16:9));ids.forEach((i,k)=>{const w=this.w[i];if(!w)return;const mv=w.go||w.back;world.free(i,{x:x0()+(ids.length-1-k)*17+w.f*(x1()-x0()),z:ids.length>3?.68:.76,y:LY(k)-(w.back&&w.hit?max(sin(max(0,min(1,(1-w.back)*1.5))*PI)*62,abs(sin(w.back*9))*12*min(1,w.back*3)):0),pose:w.back&&w.hit?['jolt',0]:w.back||w.go?['run',0]:w.f>.02&&st=='up'?['press',0]:null,rot:w.back&&w.hit?-w.back*18:0,flip:w.back&&!w.hit,nosh:0,g:LY(k)})})},
+  update(dt,t){pz=max(0,pz-dt*4.5);const hit=ids.some(i=>this.w[i]?.back&&this.w[i].hit&&this.w[i].back>.55);if(hit&&!this.h0)jag=1;this.h0=hit;jag=max(0,jag-dt*(PIC.struts_run0?.95:1.5));nk=lerp(nk,st=='up'?1:st=='warn'?.5:0,ease(dt,st=='up'?16:9));ids.forEach((i,k)=>{const w=this.w[i];if(!w)return;const mv=w.go||w.back;if(w.go)w.gt=(w.gt||0)+dt;else{if(w.gt>.45&&!w.back){w.br=.32;world.damm?.(i)}w.gt=0}w.br=max(0,(w.br||0)-dt);world.free(i,{x:x0()+(ids.length-1-k)*17+w.f*(x1()-x0()),z:ids.length>3?.68:.76,y:LY(k)-(w.back&&w.hit?max(sin(max(0,min(1,(1-w.back)*1.5))*PI)*62,abs(sin(w.back*9))*12*min(1,w.back*3)):0),pose:w.back&&w.hit?['snubbel',0]:w.go&&w.sp<.2?['smyg',0]:w.back||w.go?['run',0]:w.br>0?['broms',0]:w.f>.02&&st=='up'?['press',0]:null,rot:w.back&&w.hit?-w.back*18:0,flip:w.back&&!w.hit,nosh:0,g:LY(k)})})},
   draw(q,t){const[ox,oy]=O();if(st=='up'&&nk>.3){const hx=ox-40,hy=oy-136,y1=LY(0)-34,a=.36*nk*(.85+sin(t*14)*.15),g_=q.createLinearGradient(hx,0,-WD/2,0);g_.addColorStop(0,`rgba(255,72,40,${a})`);g_.addColorStop(1,`rgba(255,72,40,${a*.35})`);q.fillStyle=g_;q.beginPath();q.moveTo(hx,hy);q.lineTo(-WD/2-2,y1);q.lineTo(-WD/2-2,H+8);q.lineTo(ox-60,H+8);q.fill()}if(this.gold){const X_=ox-104,Y=oy-9+round(sin(t*3)*1.5),g_=.8+.2*sin(t*5);glow(q,X_,Y,round(30+g_*6),'#ffe45c',g_);put(q,pic('agg',.105,{guld:1}),X_,Y);for(let i=0;i<5;i++){const u=(t*.8+i*.2)%1,a=i*2.4;R(q,X_+cos(a)*14*(.6+u),Y-6-u*16,1.5,1.5,'#fff6b0')}}bird(q,ox,oy,t)},over(q){ids.forEach((i,k)=>{const w=this.w[i],n=min(3,w?.egg||0),y=LY(k)-12,X_=-WD/2+5;rr(q,X_-1,y-11,58,22,INK,2);rr(q,X_,y-10,56,20,'#fff8e4',2);R(q,X_+2,y+7,52,2,'#e4c88c');R(q,X_+3,y-7,3,13,P8[seats[i].k].t);for(let e=0;e<3;e++){q.globalAlpha=e<n?1:.22;put(q,pic('agg',.052),X_+15+e*15,y-1.5);q.globalAlpha=1}if(w?.back&&!w.hit){const s=seats[i];put(q,pic('agg',w.gold?.095:.08,w.gold?{guld:1}:{}),s.cx,s.cy-headOf(s.k,'happy')*szOf(s)-13+sin(T*11)*1.5)}})}}},
 log:()=>{let ids=[],off=0;const Y=()=>H-50;const o={r:{},ob:[],pts:{},now:0,speed:60,from:()=>WD/2+24,board(a){ids=a;const n=a.length,g=n>3?62:n>2?76:92;a.forEach((i,k)=>this.r[i]={x:-16+(k-(n-1)/2)*g,jump:-1e4,duck:-1e4,busy:0,hit:-1e4})},
  bg(q){grad(q,-WD/2,0,WD,H-70,PAL.day.sky)},

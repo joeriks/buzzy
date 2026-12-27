@@ -47,8 +47,10 @@ function knappTest(i,b,pa){const e=$('#ktest');if(!e){if(pa&&b=='g'&&!token&&kan
 /* ---- Uppvärmning ---- Figurer och föremål räknas fram första gången de syns. Här görs det innan spelet börjar. */
 const SCENER=['studio','quiz','vote','storm','bomb','mole','memo','mix','mines','twos','snake','tower','clock','safe','run','egg','chute','log','bridge','final'];
 function stallIn(n){const s=W.set(n,{goal:3}),a=[0,1,2,3];try{if(n=='bomb'){s.color('o');s.hold(0)}if(n=='run'){s.start(4);W.run.start(a);a.forEach(i=>W.run.pos(i,.3+i*.15))}else s.start?.(a);if(n=='egg'){s.look('up');a.forEach(i=>s.w[i]={f:.3,go:1,back:0,sp:1,egg:1})}s.board?.(a);s.jump?.(a)}catch{}return s}
-/* Springrutorna i de storlekar som äggspelet (tre eller fyra figurer) och löpbanan använder, och strutsens språng */
-function springVarm(n,k){const z={egg:[.68*.93,.76*.93],run:[.64]}[n];if(!z)return;try{for(let i=k;i<k+4;i++)for(let r=0;r<6;r++)for(const x of z)W.man(i,'run'+r,0,0,x);
+/* Rörelserna i de storlekar som spelen visar dem: äggspelet med tre eller fyra figurer, löpbanan och vinnarens dans.
+   Bara de lägen som figuren har bilder för. Sist strutsens språng. */
+const RORELSE={egg:[/^(run\d|smyg\d|broms|snubbel)$/,[.68*.93,.76*.93]],run:[/^run\d$/,[.64]],final:[/^dans\d$/,[1.8]]};
+function springVarm(n,k){if(!RORELSE[n])return;const[r,z]=RORELSE[n];try{for(let i=k;i<k+4;i++)for(const l of Object.keys(FIGS[i]).filter(l=>r.test(l)))for(const x of z)for(const f of[0,1])if(!f||!/^run/.test(l))W.man(i,l,f,0,x);
  if(n=='egg'&&!k){const w=W.s.w[0];w.back=w.hit=1;const t=performance.now();for(let f=0;f<9;f++){W.update(16,t+f*66);W.render()}w.back=w.hit=0}}catch{}}
 async function varm(){const m=$('#msg'),L=['','happy','sad'];matare.tyst=true;homeAt=Infinity;
  for(let j=0;j<SCENER.length;j++){m.textContent=`Loading ${Math.round(j/SCENER.length*100)} %`;await new Promise(r=>setTimeout(r));
