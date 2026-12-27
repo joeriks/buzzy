@@ -22,7 +22,9 @@ FIGURER = [('rut', 'g'), ('beep', 'm'), ('uffe', 'm'), ('nova', 'g'), ('gosta', 
 FOT = {'happy': ('rut', 'beep', 'uffe', 'gosta')}
 POSER = ['idle', 'happy', 'sad', 'hold', 'jolt', 'run']
 # springarkets storlek mot posarkets, mätt på huvudet
-SKALA = {'rut': 1.04}
+SKALA = {'rut': 1.04, 'beep': 1.03, 'uffe': 1.05, 'nova': 1.08, 'gosta': .97, 'bubu': 1.09, 'klant': 1.13, 'micke': 1.07}
+# den som sträcker på halsen i språnget flyttas så många pixlar framåt, annars backar kroppen
+STRACK = {'gosta': 14}
 
 
 def hitta(namn):
@@ -112,6 +114,8 @@ def spring(namn, k):
         if forsta is None:
             forsta, mitt = profil, np.where(masker[0])[1].mean()
         flytt = int(np.argmax(np.correlate(profil, forsta, 'full'))) - (len(forsta) - 1)
+        if j % 3 == 2:
+            flytt -= STRACK.get(namn, 0)
         rgba = np.dstack([farg, tackning * 255 * masker[j]])[y0:y1, x0:x1]
         ut[f'run{j}'] = packa(rgba, mitt + flytt - x0, mark - y0, SKALA.get(namn, 1))
         print(f'  {namn} ruta {j + 1}: {y1 - y0} px hög, {mark - y1} px över marken, flyttad {flytt - (j % 3) * farg.shape[1] / 3:.0f} px')
