@@ -3,6 +3,7 @@
 figur_<namn>  posark, 3 x 2: idle, happy, sad, hold, jolt, run
 spring_<namn> springsteg, 3 x 2: run0 till run5. Saknas arket används run.
 kul_<namn>    roliga rörelser, 3 x 2: smyg0, smyg1, broms, snubbel, dans0, dans1. Får saknas.
+smyg_<namn>   smygsteg i fyra rutor bredvid varandra: smyg0 till smyg3. Ersätter de två i kul-arket.
 
 Kräver numpy, scipy och Pillow. Kör: python3 verktyg/figs.py
 """
@@ -46,8 +47,8 @@ def frilagg(a, k):
     return ut, tackning
 
 
-def dela(fil, k):
-    """Delar ett ark i sex figurer. Lösa småsaker följer med den närmaste."""
+def dela(fil, k, kol=3, rader=2):
+    """Delar ett ark i figurer, sex om inget annat sägs. Lösa småsaker följer med den närmaste."""
     a = np.array(Image.open(fil).convert('RGB'))
     h, w = a.shape[:2]
     farg, tackning = frilagg(a, k)
@@ -56,9 +57,9 @@ def dela(fil, k):
     nr = range(1, antal + 1)
     mitt, storlek = nd.center_of_mass(fg, l, nr), nd.sum(fg, l, nr)
     stora = [i for i, z in enumerate(storlek) if z > 20000]
-    ruta = {i: int(mitt[i][0] // (h / 2)) * 3 + int(mitt[i][1] // (w / 3)) for i in stora}
-    assert sorted(ruta.values()) == list(range(6)), (fil.name, 'ska ha sex figurer', sorted(storlek)[-8:])
-    masker = [np.zeros_like(fg) for _ in range(6)]
+    ruta = {i: int(mitt[i][0] // (h / rader)) * kol + int(mitt[i][1] // (w / kol)) for i in stora}
+    assert sorted(ruta.values()) == list(range(kol * rader)), (fil.name, f'ska ha {kol * rader} figurer', sorted(storlek)[-8:])
+    masker = [np.zeros_like(fg) for _ in range(kol * rader)]
     for i in range(antal):
         if storlek[i] < 25:
             continue
@@ -142,6 +143,21 @@ def kul(namn, k):
     return ut
 
 
+def smyg(namn, k):
+    """Fyra smygsteg. Den lägsta foten står alltid på marken och huvudet hålls stilla i sidled."""
+    farg, tackning, masker = dela(hitta('smyg_' + namn), k, 4, 1)
+    ut, forsta = {}, None
+    for j, m in enumerate(masker):
+        y0, y1, x0, x1 = ram(m)
+        profil = m[y0:y0 + 130].sum(0).astype(float)
+        if forsta is None:
+            forsta, mitt = profil, np.where(m)[1].mean()
+        flytt = int(np.argmax(np.correlate(profil, forsta, 'full'))) - (len(forsta) - 1)
+        rgba = np.dstack([farg, tackning * 255 * m])[y0:y1, x0:x1]
+        ut[f'smyg{j}'] = packa(rgba, mitt + flytt - x0, y1 - y0, SKALA_KUL.get(namn, SKALA.get(namn, 1)))
+    return ut
+
+
 def main():
     ut = []
     for namn, k in FIGURER:
@@ -150,6 +166,8 @@ def main():
             f |= spring(namn, k)
         if hitta('kul_' + namn):
             f |= kul(namn, k)
+        if hitta('smyg_' + namn):
+            f |= smyg(namn, k)
         ut.append(f)
         print(namn, {p: v[1:] for p, v in f.items()})
     UT.write_text('const FIGS=' + json.dumps(ut, separators=(',', ':')) + ';\n')

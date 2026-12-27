@@ -207,7 +207,7 @@ function person(q,s,t){const[p,f]=valj(s,s.free?.pose||pose(s,t)),z=szOf(s),k=t+
  else if(p=='jolt'){hop=s.free?0:sin(min(1,1-s.jolt)*PI)*16;rot=sin(k*17)*.07}
  if(s.fly>0){const u=1-s.fly;hop+=sin(u*PI)*(H*.62);rot+=u*PI*4}sy+=s.q;sx-=s.q*.75;rot+=(s.free?.rot||0)+(s.tilt||0);if(s.free?.sy){sy*=s.free.sy;sx*=1+(1-s.free.sy)*.35}
  if(s.win||s.lane||(s.free&&!s.free.nosh))shadow(q,s.cx,s.free?.g??s.cy,19*z*(1-min(.5,(hop+skugga+max(0,(s.free?.g??s.cy)-s.cy))/90)));
- spin(q,man(s.k,p=='run'?steg(s):p=='smyg'?'smyg'+floor(s.gang*2)%2:p=='dans'?'dans'+floor(t*4.4/PI)%2:p,p=='run'?0:f,0,z),s.cx+(p=='hold'?(t*20&1)*.5:0),s.cy-hop,sx,sy,rot,s.free?.flip);
+ spin(q,man(s.k,p=='run'?steg(s):p=='smyg'?'smyg'+(IMG[s.k].smyg2?floor(s.gang*4)%4:floor(s.gang*2)%2):p=='dans'?'dans'+floor(t*4.4/PI)%2:p,p=='run'?0:f,0,z),s.cx+(p=='hold'?(t*20&1)*.5:0),s.cy-hop,sx,sy,rot,s.free?.flip);
  if(p=='soot')for(let i=0;i<5;i++){const u=(t*.55+i*.2)%1,x=s.cx+(i*17%40-20)*z+sin(t*2+i*2)*3,y=s.cy-(34+u*62)*z,r=(4+u*6)*z*(u>.8?(1-u)*5:1);if(r>1){disc(q,x,y,r+1,INK);disc(q,x,y,r,'#6c6478');disc(q,x-1,y-1,r*.6,'#948ca0')}}
  if(s.lead){const u=round(sin(t*3)*1.4);if(s.win||s.free||s.lane)put(q,starS(),s.cx,s.cy-hop-headOf(s.k,p)*z*sy-9+u,s.win?2:1);else s.star=u}}
 /* ---- varlden ---- */
