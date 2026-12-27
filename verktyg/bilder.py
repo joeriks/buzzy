@@ -2,6 +2,7 @@
 import io,base64,json,os,numpy as np
 from PIL import Image,ImageOps
 from scipy import ndimage as nd
+from figs import dela,hitta,packa,ram
 ROT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC=os.path.join(ROT,'bilder','')
 def key(a,k):
@@ -31,6 +32,14 @@ def cut(f,k,cols,rows,names,feet=None):
 B={}
 B|=cut('djur_struts_ny','g',3,1,['struts_ner','struts_upp','struts_vakna'],'blue')
 B|=cut('djur_struts_1','g',3,1,[None,None,'struts_jagar'],'blue')
+if hitta('spring_struts'):  # strutsens springsteg, sex rutor, lika stor kropp som när hon står
+ bla=lambda q,m:np.sqrt(((q[...,2]>q[...,0]+30)&m).sum())
+ std=np.array(Image.open(io.BytesIO(base64.b64decode(B['struts_upp'][0]))).convert('RGBA')).astype(float)
+ farg,tack,masker=dela(hitta('spring_struts'),'g');R=[ram(m) for m in masker]
+ z=bla(std,std[...,3]>128)/np.mean([bla(farg,m) for m in masker])
+ for j,(y0,y1,x0,x1) in enumerate(R):
+  mark=max(R[j//3*3][1],R[j//3*3+1][1]);ox=np.where((farg[...,2]>farg[...,0]+30)&masker[j])[1].mean()
+  B[f'struts_run{j}']=packa(np.dstack([farg,tack*255*masker[j]])[y0:y1,x0:x1],ox-x0,mark-y0,z)[:3];print(f'struts_run{j}',B[f'struts_run{j}'][1:],round(z,2))
 B|=cut('saker_aventyr_1','m',3,2,['bo','agg','krok','skarm','kokos','bomb'])
 B|=cut('saker_mullvad','g',3,2,['mull','guldmull','igel',None,None,None],'bot')
 B|=cut('saker_mullvad','g',3,2,[None,None,None,'stjarna','mask','skatt'])

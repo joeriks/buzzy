@@ -60,6 +60,8 @@ python3 verktyg/bilder.py    # föremål och bakgrunder, skriver src/bilder.js
 python3 build.py
 ```
 
+`spring_<figur>` är springsteget i sex rutor (3 x 2). Rutorna är isättning, tyngd och språng för det ena benet och sedan samma sak för det andra. Saknas arket används den enda springbilden på figurens posark. Strutsens steg är byggda av hennes andra bilder med `verktyg/struts_steg.py` (kräver också opencv-python); lägg en egen `spring_struts.jpg` i `bilder/` så används den i stället.
+
 Bilderna i spelvalet är fotograferade ur själva spelet. Gör om dem när en scen har ändrats, och bygg sedan en gång till:
 
 ```
