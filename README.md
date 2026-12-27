@@ -1,13 +1,22 @@
-# Knapptokig!
+# Button Bonkers!
 
 Ett partyspel för 2–4 spelare med PlayStation Buzz-kontroller (USB). Varje spelare har en kontroll, och datorspelare kan fylla tomma platser. Det finns 18 minispel, och texten och rösten i spelet är på engelska.
 
 ## Spela
 
-Ladda ner [`knapptokig.html`](knapptokig.html) och öppna filen i Chrome eller Edge på en dator. Allt ligger i den filen, så inget behöver installeras.
+Ladda ner [`button-bonkers.html`](button-bonkers.html) och öppna filen i Chrome eller Edge på en dator. Allt ligger i den filen, så inget behöver installeras.
 
 - **Connect Buzz controllers** ansluter kontrollerna. Webbläsaren frågar vilken enhet som ska användas.
-- **Play with keyboard** startar utan kontroller.
+- **Play with keyboard** startar utan kontroller. Raden längst ner visar varje spelares tangenter i knapparnas färger.
+
+| Spelare | Röd | Blå | Orange | Grön | Gul |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 2 | 3 | 4 | 5 |
+| 2 | Q | W | E | R | T |
+| 3 | A | S | D | F | G |
+| 4 | Z | X | C | V | B |
+
+**Esc** öppnar menyn under en match, där det går att fortsätta eller gå till startmenyn. I lobbyn går Esc direkt till startmenyn.
 
 I en vanlig match väljer den som ligger sist mellan fyra spel, hämtade från favoriterna (Egg Heist, Bridge Battle, Log Ride, Sky Drop och Hot Bomb) och sex andra. Valet "8 games, all kinds" tar med alla 18.
 
@@ -19,7 +28,7 @@ Om Windows visar kontrollerna som "Standard USB HUB" med kod 31 har enheten fåt
 python3 build.py
 ```
 
-Kommandot läser `src/` och `musik/` och skriver `knapptokig.html`. Det kräver bara Python 3.
+Kommandot läser `src/` och `musik/` och skriver `button-bonkers.html`. Det kräver bara Python 3.
 
 | Plats | Innehåll |
 | --- | --- |

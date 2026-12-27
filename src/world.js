@@ -1,4 +1,4 @@
-/* Knapptokigs grafik: pixelkonst ritad i kod på en liten duk (cirka 400 x 225) som förstoras i hela steg. */
+/* Button Bonkers grafik: pixelkonst ritad i kod på en liten duk (cirka 400 x 225) som förstoras i hela steg. */
 (()=>{
 const {sin,cos,PI,abs,min,max,random,round,floor}=Math,lerp=(a,b,k)=>a+(b-a)*k,ease=(dt,s)=>1-Math.exp(-dt*s);
 const INK='#33203a',CREAM='#fff8e4',COL={b:'#2f7df0',o:'#ff7a14',g:'#2fb84f',y:'#ffd02e',r:'#ff3a2a'},DK={b:'#1a4aa8',o:'#b84a04',g:'#17722f',y:'#c08a10',r:'#a01420'},LT={b:'#8dbcff',o:'#ffb45c',g:'#8ce89a',y:'#fff2a8',r:'#ff9a8a'};
@@ -208,9 +208,10 @@ const pops=[],emo=[];
 const MARK={heart:q=>{blob(q,-2.1,-1.2,2.7,2.7,'#ff4c6c',{flat:1});blob(q,2.1,-1.2,2.7,2.7,'#ff4c6c',{flat:1});for(let j=0;j<5;j+=.5)R(q,-4.4+j*.95,j-.6,8.8-j*1.9,.5,'#ff4c6c');R(q,-3,-2.5,1.5,1,'#ffc0cc')},note:q=>{blob(q,-2.4,3,2.3,1.8,'#7c5cf0',{flat:1});R(q,-.8,-5,1.2,8,'#7c5cf0');R(q,-.8,-5,4.6,2,'#7c5cf0');R(q,2.8,-4,1.2,3,'#7c5cf0')},'!':q=>{R(q,-1.5,-5.5,3,7,'#f0384c');R(q,-1.5,3,3,2.5,'#f0384c')},'?':q=>text(q,'?',0,0,1.4,'#2f7df0',null),laugh:q=>{for(const x of[-3,3]){R(q,x-1.6,-2,1,1,INK);R(q,x-.6,-3,1.2,1,INK);R(q,x+.6,-2,1,1,INK)}blob(q,0,2,3.6,2.6,'#a01c34',{flat:1,clip:(a,b)=>b>1});R(q,-2,3,4,1,'#ff8c9c')},mad:q=>{ln(q,-4.5,-3.5,-1.5,-1.8,INK,1);ln(q,4.5,-3.5,1.5,-1.8,INK,1);R(q,-3.4,-1,1.6,1.6,INK);R(q,1.8,-1,1.6,1.6,INK);R(q,-2.5,3,5,1,INK)},star:q=>put(q,starS(),0,.5,.62),sweat:q=>{for(const[x,y,z]of[[-2.4,1,1],[2.6,-1.4,.8]]){blob(q,x,y+1.2*z,2*z,2.2*z,'#4cb4f0',{flat:1});ln(q,x,y-3*z,x,y,'#4cb4f0',1);R(q,x-1*z,y+.6*z,.8,1.2,'#d8f4ff')}}};
 const emoS=k=>spr('emo'+k,30,30,15,14,q=>{blob(q,0,0,9.6,8.2,'#ffffff',{flat:1,p:2.4});cap(q,-5,6,-9.5,11,2.6,.5,'#ffffff',1);MARK[k](q)});
 const world={
- s:{},sets:{},cur:null,pt,
+ s:{},sets:{},cur:null,pt,pad:0,/* pad: höjd längst ner som duken lämnar fri åt tangentraden */
+ seatX:i=>(WD/2+seats[i].x)*css(),
  init(c){cv=c;g=ctx(c);world.resize();return true},
- resize(){const d=window.devicePixelRatio||1,w=innerWidth*d,h=innerHeight*d;S=max(1,floor(min(w/480,h/270)+.45));WD=ceil(w/S);H=ceil(h/S);if(WD%2)WD++;K=S%2?S:2;D=K;cv.width=WD*K;cv.height=H*K;cv.style.width=WD*css()+'px';cv.style.height=H*css()+'px';document.documentElement.style.setProperty('--p',css()+'px');sp=min(104,(WD-6)/4);if(world.list)world.seatSet(world.list);world.paint()},
+ resize(){const d=window.devicePixelRatio||1,w=innerWidth*d,h=innerHeight*d;S=max(1,floor(min(w/480,h/270)+.45));const pad=world.pad;if(pad&&S>1&&ceil(h/S)-pad<226)S--;WD=ceil(w/S);H=ceil(h/S)-pad;if(WD%2)WD++;K=S%2?S:2;D=K;cv.width=WD*K;cv.height=H*K;cv.style.width=WD*css()+'px';cv.style.height=H*css()+'px';document.documentElement.style.setProperty('--p',css()+'px');sp=min(104,(WD-6)/4);if(world.list)world.seatSet(world.list);world.paint()},
  paint(){if(!world.cur)return;falls.length=0;amb.length=0;world.mil='';bgc=mk(WD*K,(H+20)*K);const q=ctx(bgc);q.imageSmoothingEnabled=false;q.scale(K,K);q.translate(WD/2,0);world.cur.bg?.(q)},
  get size(){return[WD,H,S]},podW,
  zoom(k=1,x=0,y=H/2,now){cam.to=k;if(k>1){cam.x=x;cam.y=y}if(now)cam.k=k},
@@ -268,10 +269,10 @@ const world={
 };
 const CKK=['b','o','g','y'],M=()=>H-(H<255?104:114),MID=()=>(M()+12)/2;
 /* ---- scener ---- */
-/* Logotypen: guldbokstäver som gungar, med en röd tävlingsknapp som o */
+/* Logotypen: guldbokstäver som gungar, med röda tävlingsknappar som o */
 const buz=(f,on)=>spr('buz'+f+on,60,60,30,30,k=>{const w=f*2.05,e=f*.55;for(let a=0;a<32;a++)for(let j=0;j<=e+.5;j+=1)R(k,cos(a*PI/16)*(w+f*.42)-.5,sin(a*PI/16)*(w+f*.42)-.5+j,1,1,INK);disc(k,0,e,w+f*.42,INK);disc(k,0,0,w+f*.42,INK);disc(k,0,e,w,'#8c3a18');blob(k,0,0,w,w,['#fffbd0','#ffd84c','#ffb020','#e87818']);disc(k,0,.5,w*.76,INK);blob(k,0,on?.5:-.5,w*.68,w*.68,on?['#fff0d0','#ff7a50','#ff3a28','#c0182c']:['#ff9c84','#f8402c','#c81c2c','#7c1028']);blob(k,-w*.24,-w*.32,w*.2,w*.13,'#ffffff',{flat:1,rot:-.6})},0);
-function logo(q,y,t,f=9){const D0=D;D=2;const L=[...'Knapptokig!'],w=L.map(c=>c=='o'?f*9:mask(c).tw*f),W_=w.reduce((a,b)=>a+b,0)/2;if(W_>WD-30&&f>5){D=D0;return logo(q,y,t,f-1)}let x=-W_/2;const it=L.map((c,i)=>{const z=[c,x+w[i]/4,y+16+f*3.4+round(sin(t*2.4-i*.55)*4)/2+(i%2?1.5:-1.5)];x+=w[i]/2;return z}),o=it.find(z=>z[0]=='o');
- for(const[c,X_,Y]of it){if(c=='o')continue;const m=big(c,f,'gld'),dsc=/[gp]/.test(c)?f*.75:0,cap_=0;put(q,m,X_,Y+dsc)}const on=(t*1.9|0)%4==0;if(on)glow(q,o[1],o[2]+2,46,'#ff6a3a',1);put(q,buz(f,on?1:0),o[1],o[2]+f*.35+(on?1:0));D=D0}
+function logo(q,y,t,f=9){const D0=D;D=2;const L=[...'Button Bonkers!'],w=L.map(c=>c=='o'?f*9:c==' '?f*4:mask(c).tw*f),W_=w.reduce((a,b)=>a+b,0)/2;if(W_>WD-30&&f>5){D=D0;return logo(q,y,t,f-1)}let x=-W_/2;const it=L.map((c,i)=>{const z=[c,x+w[i]/4,y+16+f*3.4+round(sin(t*2.4-i*.55)*4)/2+(i%2?1.5:-1.5)];x+=w[i]/2;return z});
+ for(const[c,X_,Y]of it)if(c!='o'&&c!=' ')put(q,big(c,f,'gld'),X_,Y);it.filter(z=>z[0]=='o').forEach(([,X_,Y],i)=>{const on=(t*1.9|0)%4==i*2;if(on)glow(q,X_,Y+2,46,'#ff6a3a',1);put(q,buz(f,on?1:0),X_,Y+f*.35+(on?1:0))});D=D0}
 const SKY=['#1a1236','#2d1b52','#51256b','#86307a','#c2456f','#ee7a5b','#ffb866'];
 const flutter=(col=['#ff8c4c','#a47cf0','#fff2a8'])=>{const b=[0,1,2].map(i=>[i*2.1,40+i*26]);return(q,t)=>b.forEach(([p,y],i)=>{const x=sin(t*.23+p)*(WD/2-30),Y=y+sin(t*.9+p*2)*16,o=[1,.6,.25][(t*8+i|0)%3];put(q,spr('fly'+i+o+col[i],20,18,10,9,k=>{for(const s of[-1,1]){blob(k,s*(1+3.4*o),-2.6,3.6*o+.6,3.2,col[i],{rot:s*-.5});blob(k,s*(1+2.4*o),2.8,2.4*o+.6,2.4,'#ffd84c')}R(k,-.5,-4,1,9,INK)}),x,Y)})};
 const SETS={

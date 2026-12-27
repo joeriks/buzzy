@@ -14,11 +14,25 @@ setInterval(()=>{if(!ac||!mBus)return;const off=paused||!sound||!musicOn,now=ac.
 
 /* ---------- Demo, provrunda och påminnelser ---------- */
 let mode='',tried=new Set(),miss={},skip=null,capT='';
-const key=k=>[...k].map(c=>`<i class="key ${c}"></i>`).join('');
+/* Tangentbordet: en rad per spelare, i ordningen röd, blå, orange, grön, gul (samma som KEYS). */
+const TK=['12345','QWERT','ASDFG','ZXCVB'],KO='rbogy',viaKb=i=>!hid.dev||!!P[i].kb,letter=(i,c)=>TK[i][KO.indexOf(c=='x'?'r':c)];
+const solo=()=>{const h=hum();return h.length==1&&viaKb(h[0].i)?h[0].i:-1};
+/* Knappsymboler. Med tangentbord står bokstaven i symbolen: i är spelaren, annars gäller det den som spelar ensam. */
+const key=(k,i=solo())=>[...k].map(c=>i>=0&&viaKb(i)?`<i class="key ${c} k">${letter(i,c)}</i>`:`<i class="key ${c}"></i>`).join('');
+/* Raden längst ner på skärmen när någon spelar utan Buzz. use() släcker de färger som spelet inte använder just nu. */
+let useK=['','','',''],rowK='',dirK={};
+function use(k,i,dir={}){dirK=dir;useK=P.map(p=>i==null||p.i==i?k:'');keyRow()}
+/* I spel med riktningar står pilen bredvid bokstaven. */
+const DIR={Up:'▲',Jump:'▲',Down:'▼',Duck:'▼',Left:'◀',Right:'▶'},useG=id=>use(G[id].keys.map(k=>k[0]).join(''),null,Object.fromEntries(G[id].keys.map(([k,t])=>[k,DIR[t.split(' ')[0]]]).filter(x=>x[1])));
+function keyRow(){const vis=!token?[]:P.filter(p=>viaKb(p.i)&&(inLobby&&!hid.dev||p.on&&!p.bot)),lit=i=>paused?'ry':useK[i],pad=vis.length?18:0;
+ if(W.pad!=pad){W.pad=pad;W.resize();fit()}
+ const sig=vis.map(p=>[p.i,p.on&&!p.bot?p.ch:'-',lit(p.i),W.seatX(p.i)|0]).join('|')+(paused?'':Object.keys(dirK).join(''));if(sig==rowK)return;rowK=sig;
+ $('#keys').hidden=!pad;$('#keys').innerHTML=vis.map(p=>`<div data-i="${p.i}" class="${!paused&&Object.keys(dirK).length?'dir':''}" style="left:${W.seatX(p.i)}px">${p.on&&!p.bot?face(p):''}${[...KO].map(c=>`<i class="key ${c} k${lit(p.i).includes(c)&&(p.on&&!p.bot||c=='r')?'':' un'}">${letter(p.i,c)}${!paused&&dirK[c]?`<s>${dirK[c]}</s>`:''}</i>`).join('')}</div>`).join('')}
+const keyDown=(i,k,on)=>document.querySelector(`#keys [data-i="${i}"]`)?.querySelectorAll('.key')[k].classList.toggle('dn',on);
 const how=(h,c='')=>{const e=$('#how');e.className=c;e.innerHTML=h;e.hidden=!h};
 /* Bildtext i demon: [starttid, knappar, text]. Rösten läser samma sak. */
 function cap(t,L){const c=L.filter(x=>t>=x[0]).at(-1);if(!c||capT==c[2])return;capT=c[2];$('#how .cp').innerHTML=`<span class="pop">${c[1]?`<span class="ks tap">${key(c[1])}</span>`:''}${esc(c[2])}</span>`;say(c[2])}
-function tip(i,h){const e=P[i].tp,k=h?h.join():'';if(!e||e.dataset.k==k)return;e.dataset.k=k;e.innerHTML=h?`<span class="ks tap">${key(h[0])}</span>${h[1]}`:'';e.className='tip'+(h?' pop':'')}
+function tip(i,h){const e=P[i].tp,k=h?h.join():'';if(!e||e.dataset.k==k)return;e.dataset.k=k;e.innerHTML=h?`<span class="ks tap">${key(h[0],i)}</span>${h[1]}`:'';e.className='tip'+(h?' pop':'')}
 /* Märker när en människa kör fast (inget vettigt tryck på ett tag, eller fel två gånger) och visar knappen vid figuren */
 function coach(ids,idle=5000){const st={};ids.forEach(i=>st[i]={g:0,b:0});return{st,good(i,t){st[i].g=t;st[i].b=0;tip(i)},bad(i){st[i].b++},
  tick(t,f){if(mode=='demo')return;for(const i of ids){if(P[i].bot)continue;if(tried.has(i)&&mode){tip(i);continue}const h=f(i),s=st[i];if(!h)s.w=t;tip(i,h&&(mode||s.b>1||t-Math.max(s.g,s.w0||0)>idle)?h:null)}}}}

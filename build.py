@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bygger knapptokig.html, en fristående fil med all kod, grafik, musik och typsnitt.
+"""Bygger button-bonkers.html, en fristående fil med all kod, grafik, musik och typsnitt.
 
 Kör: python3 build.py [utfil]
 """
@@ -39,7 +39,7 @@ def main():
     html = text('index.html')
     for namn, innehall in delar.items():
         html = html.replace(f'%%{namn}%%', innehall)
-    ut = Path(sys.argv[1]) if len(sys.argv) > 1 else ROT / 'knapptokig.html'
+    ut = Path(sys.argv[1]) if len(sys.argv) > 1 else ROT / 'button-bonkers.html'
     ut.write_text(html, encoding='utf-8', newline='\n')
     print(f'{ut} ({len(html) / 1e6:.1f} MB)')
 

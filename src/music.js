@@ -1,4 +1,4 @@
-/* Knapptokigs musik: åtta egna låtar skrivna som noter och spelade av små instrument som byggs i kod:
+/* Button Bonkers musik: åtta egna låtar skrivna som noter och spelade av små instrument som byggs i kod:
    knäppta strängar, marimba, flöjt, dragspel, blås, stråkar, kontrabas och trummor, i ett rum med efterklang.
    Varje låt har delarna A och B på åtta takter. En takt är åtta åttondelar: ton, "-" håller kvar, "." är paus.
    arr = uppbyggnaden. Varje led är del:lager. Lager: l melodi, L melodi med stämma, k komp, m motstämma, p matta,
