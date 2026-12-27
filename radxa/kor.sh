@@ -27,7 +27,8 @@ echo $$ > "$DATA/kor.pid"
 # Skärmen: rätt upplösning, ingen skärmsläckare
 if command -v xrandr >/dev/null; then
   UT=$(xrandr | awk '/ connected/{print $1; exit}')
-  if [ -n "$UT" ]; then xrandr --output "$UT" --mode "$SKARM" --rate 60 || xrandr --output "$UT" --mode "$SKARM" || true; fi
+  NU=$(xrandr | awk '/ connected/{f=1; next} f && /\*/{print $1; exit}')
+  if [ -n "$UT" ] && [ "$NU" != "$SKARM" ]; then xrandr --output "$UT" --mode "$SKARM" --rate 60 || xrandr --output "$UT" --mode "$SKARM" || true; fi
 fi
 command -v xset >/dev/null && xset s off -dpms s noblank
 

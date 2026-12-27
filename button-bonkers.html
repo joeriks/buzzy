@@ -768,8 +768,9 @@ const laugh=(i,all)=>act().forEach(p=>{if(p.i!=i&&Math.random()<(all?.8:.35))set
 /* ---------- Konsolläget ----------
    Spelet startas på Radxan med ?konsol i adressen, från radxa/server.py. Då kommer knapptrycken från den lokala
    tjänsten, startmenyn styrs med Buzz och ritningen anpassar takten efter vad datorn orkar.
-   Utan ?konsol, alltså i den vanliga HTML-filen, är allt som förut. */
-const VAL=new URLSearchParams(location.search),konsol=VAL.has('konsol');if(konsol)document.documentElement.classList.add('konsol');
+   ZIP-paketet till spelmenyn har konsolläget påslaget med window.KONSOL, se paketera.py.
+   Utan dem, alltså i den vanliga HTML-filen, är allt som förut. */
+const VAL=new URLSearchParams(location.search),konsol=VAL.has('konsol')||!!window.KONSOL;if(konsol)document.documentElement.classList.add('konsol');
 const skicka=(vag,data)=>fetch(vag,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(r=>{if(!r.ok)throw Error(vag+' '+r.status)});
 
 /* ---- Ritningens takt ----
@@ -784,15 +785,18 @@ const takt={halv:false,udda:false,tung:{},scen:'',n:0,sum:0,trog:0,
 const matare={d:[],sen:0,start:0,
  bild(raw,ritad){this.sen+=raw;if(!ritad)return;this.d.push(this.sen);this.sen=0;const nu=performance.now();if(!this.start)this.start=nu;if(!this.tyst&&nu-this.start>10000)this.sand()},
  svar(){const d=[...this.d].sort((a,b)=>a-b),s=d.reduce((a,b)=>a+b,0);this.d=[];this.start=0;return d.length?{scen:takt.scen,fps:+(d.length*1000/s).toFixed(1),p95:+d[d.length*.95|0].toFixed(1),max:+d.at(-1).toFixed(0),halv:takt.halv}:null},
- sand(){const m=this.svar();if(m)skicka('/matning',{...m,spel:document.body.dataset.game||'',ljud:ac?.state||'av'}).catch(()=>{})}};
+ sand(){const m=this.svar();if(m)skicka('/matning',{...m,spel:document.body.dataset.game||'',ljud:ac?.state||'av'}).catch(()=>{this.tyst=true})}};
 const grafik=()=>{try{const g=document.createElement('canvas').getContext('webgl'),x=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER)}catch{return 'WebGL saknas'}};
 
 /* ---- Buzz genom den lokala tjänsten ---- Tjänsten ser ut som en WebHID-enhet för resten av spelet. */
 let buzzLage='soker';
-const buzz={productName:'Buzz via evdev',opened:true,sendReport:(id,d)=>skicka('/lampor',{lampor:[...d.slice(1,5)].map(x=>x?1:0)})};
+const buzz={productName:'Buzz via evdev',opened:true,sendReport:(id,d)=>{const l=[...d.slice(1,5)].map(x=>x?1:0);return window.Buzz?Promise.resolve(Buzz.setLights([1,2,3,4].filter(n=>l[n-1]))):skicka('/lampor',{lampor:l})}};
+const buzzByt=l=>{buzzLage=l;l=='ansluten'?hid.found(buzz):hid.lost(buzz);if(!token)titleMsg()};
+/* Radxans gemensamma hjälp (~/radxa-buzz/web.py) om sidan visas därifrån, annars spelets egen tjänst */
+const buzzStart=()=>new Promise(r=>{const s=document.createElement('script');s.src='/__buzz/buzz.js';s.onload=()=>{if(window.Buzz){Buzz.onStatus(c=>buzzByt(c?'ansluten':'saknas'));Buzz.onButton(e=>input(e));addEventListener('pagehide',()=>Buzz.close())}else lyssna();r()};s.onerror=()=>{lyssna();r()};document.head.append(s)});
 function lyssna(){const k=new EventSource('/handelser');
- k.onmessage=e=>{const m=JSON.parse(e.data);if(m.knappar)return inputs(m.knappar);if(m.enhet){buzzLage=m.enhet;m.enhet=='ansluten'?hid.found(buzz):hid.lost(buzz);if(!token)titleMsg()}};
- k.onerror=()=>{buzzLage='soker';hid.lost(buzz)}}
+ k.onmessage=e=>{const m=JSON.parse(e.data);if(m.knappar)return inputs(m.knappar);if(m.enhet)buzzByt(m.enhet)};
+ k.onerror=()=>buzzByt(k.readyState==2?'saknar stod':'soker')}
 
 /* ---- Menyn från soffan ---- Håll blått och gult på samma kontroll i en och en halv sekund. */
 let menyKlar=true;
@@ -820,7 +824,7 @@ async function provkor(){matare.tyst=true;const ut=[];for(const n of['title',...
 
 async function konsolStart(){addEventListener('error',e=>skicka('/matning',{fel:e.message+' '+(e.error?.stack||'').split('\n')[1]}).catch(()=>{}));
  await varm();if(VAL.has('matning')){takt.rita=raw=>{matare.bild(raw,true);return true};takt.halv=false;await skicka('/klar',{grafik:grafik()});return provkor().then(()=>{W.set('title',{fresh:1});W.seatSet(P.map(()=>({show:false})))})}
- homeAt=performance.now();lyssna();await skicka('/klar',{grafik:grafik()}).catch(()=>{})}
+ homeAt=performance.now();await buzzStart();await skicka('/klar',{grafik:grafik()}).catch(()=>{})}
 
 /* ---------- Spelare ---------- */
 const P=[0,1,2,3].map(i=>({i,on:false,bot:false,ch:i,name:'',score:0,ready:false,st:{}}));

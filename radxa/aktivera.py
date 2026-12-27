@@ -3,6 +3,7 @@
 
   aktivera.py installera <uppackad katalog>   kontrollera, aktivera, och gå tillbaka om spelet inte startar
   aktivera.py aterstall [version]             förra versionen, eller en namngiven
+  aktivera.py starta | stoppa                 visar spelet på TV:n nu, eller stänger det
   aktivera.py lage                            vad som kör och vad som finns
   aktivera.py matning [egl,angle,...]         provar grafikvägar på TV:n och skriver ut farten
   aktivera.py logg                            senaste mätningarna från riktigt spel
@@ -124,8 +125,25 @@ def pid():
         return None
 
 
+def session():
+    """Sant om session.sh kör. Den håller ett lås så länge den lever, även mellan två starter."""
+    import fcntl
+    DATA.mkdir(parents=True, exist_ok=True)
+    with (DATA / 'session.las').open('a') as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return False
+        except OSError:
+            return True
+
+
 def starta_om():
     n = pid()
+    for _ in range(50):  # mellan två starter finns ingen process en kort stund
+        if n or not session():
+            break
+        time.sleep(.2)
+        n = pid()
     if n:
         os.kill(n, signal.SIGTERM)  # session.sh startar om med den version som länken pekar på
     return bool(n)
@@ -145,7 +163,7 @@ def byt(b, version):
     forra = aktuell(b)
     peka(b, version)
     if not starta_om():
-        lagg(f'Version {version} är vald. Spelet kör inte på TV:n just nu, så starten är inte kontrollerad.')
+        lagg(f'Version {version} är vald. Spelet kör inte på TV:n just nu, så starten är inte kontrollerad. Visa det med: publicera --starta')
         return True
     lagg('Startar om spelet på TV:n ...')
     s = vanta_klar(version)
@@ -157,6 +175,8 @@ def byt(b, version):
         peka(b, forra)
         (b / 'forra').write_text('', encoding='utf-8')
         starta_om()
+        if not vanta_klar(forra):
+            lagg('Den förra versionen svarar inte heller.')
         lagg(f'Gick tillbaka till {forra}. Felet kan stå i {DATA}/session.log')
     return False
 
@@ -179,6 +199,8 @@ def installera(d):
     d.chmod(0o755)
     d.rename(mal)
     lagg(f'Version {version} är hel.')
+    shutil.copy(mal / 'radxa/session.sh', b / '.session-ny')
+    os.replace(b / '.session-ny', b / 'session.sh')
     if not byt(b, version):
         sys.exit(1)
     forra = (b / 'forra').read_text(encoding='utf-8').strip() if (b / 'forra').exists() else ''
@@ -197,6 +219,36 @@ def aterstall(version=None):
     if version not in finns:
         stopp('det finns ingen sådan version att gå tillbaka till. Finns: ' + ', '.join(finns))
     sys.exit(0 if byt(b, version) else 1)
+
+
+def starta():
+    """Öppnar spelet i den skärm som redan är inloggad. En kiosk som kör ligger kvar bakom."""
+    b = bas()
+    if not aktuell(b):
+        stopp('ingen version är publicerad')
+    if session():
+        return lagg('Spelet kör redan.')
+    kor = f'/run/user/{os.getuid()}'
+    env = {'DISPLAY': ':0', 'XAUTHORITY': str(HEM / '.Xauthority'), 'XDG_RUNTIME_DIR': kor,
+           'DBUS_SESSION_BUS_ADDRESS': f'unix:path={kor}/bus', **os.environ}
+    subprocess.Popen(['bash', str(b / 'session.sh')], env=env, start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    s = vanta_klar(aktuell(b))
+    if not s:
+        stopp(f'spelet kom inte igång. Läs {DATA}/session.log')
+    lagg(f'Version {aktuell(b)} kör. Grafik: {s["klar"].get("grafik")}. Buzz: {s["buzz"]}.')
+
+
+def stoppa():
+    if not session():
+        return lagg('Spelet kör inte.')
+    (DATA / 'stopp').touch()
+    starta_om()
+    for _ in range(50):
+        if not session():
+            return lagg('Spelet är stängt.')
+        time.sleep(.2)
+    stopp('spelet stängdes inte')
 
 
 def visa_lage():
@@ -254,6 +306,10 @@ def main():
         installera(a[1])
     elif a[:1] == ['aterstall']:
         aterstall(*a[1:2])
+    elif a == ['starta']:
+        starta()
+    elif a == ['stoppa']:
+        stoppa()
     elif a == ['lage']:
         visa_lage()
     elif a[:1] == ['matning']:

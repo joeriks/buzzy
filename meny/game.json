@@ -1,0 +1,9 @@
+{
+  "id": "button-bonkers",
+  "name": "Button Bonkers!",
+  "description": "The button-bashing party game",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "cover": "omslag.png",
+  "entry": "index.html"
+}

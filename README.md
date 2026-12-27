@@ -26,7 +26,7 @@ Om Windows visar kontrollerna som "Standard USB HUB" med kod 31 har enheten fåt
 
 ## Spelkonsol på Radxa
 
-Spelet kan köras i helskärm på en Radxa ROCK 4C+ vid TV:n och uppdateras från Windows med `.\publicera`. Se [`radxa/README.md`](radxa/README.md).
+Spelet kan köras i helskärm på en Radxa ROCK 4C+ vid TV:n och uppdateras från Windows med `.\publicera`. `.\publicera --zip` gör ett paket till en spelmeny. Se [`radxa/README.md`](radxa/README.md).
 
 ## Bygga
 
@@ -82,7 +82,7 @@ npm run build
 npm test
 ```
 
-Testerna styr spelet i en webbläsare med simulerade Buzz-kontroller. Fler finns i `test/`, med användning överst i filerna: `hel.js` spelar hela matcher, `niva.js` mäter hur svåra datorspelarna är, `konsol.js` provar konsolläget (Linux), `mangd.js` mäter speltider och `ljud.js` mäter ljudnivåer. Skärmbilder hamnar i `test/shots/`.
+Testerna styr spelet i en webbläsare med simulerade Buzz-kontroller. Fler finns i `test/`, med användning överst i filerna: `hel.js` spelar hela matcher, `niva.js` mäter hur svåra datorspelarna är, `konsol.js` provar konsolläget (Linux), `paket.js` provar ZIP-filen till spelmenyn, `mangd.js` mäter speltider och `ljud.js` mäter ljudnivåer. Skärmbilder hamnar i `test/shots/`.
 
 ## Kontrollernas USB-protokoll
 

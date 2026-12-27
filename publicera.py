@@ -2,8 +2,10 @@
 """Bygger spelet och skickar det till Radxan med ett kommando. Kräver Python 3.9 och ssh, som följer med Windows.
 
   publicera                    bygg, skicka, kontrollera och aktivera
+  publicera --zip              bygg ZIP-filen till spelmenyn, utan att skicka något
   publicera --forhandsvisa     bygg och visa konsolläget på den här datorn
-  publicera --installera       publicera, och gör sedan engångsinstallationen (frågar efter sudo-lösenordet)
+  publicera --starta           visa spelet på TV:n nu
+  publicera --stoppa           stäng det, så att kiosken syns igen
   publicera --aterstall [V]    gå tillbaka till förra versionen, eller till version V
   publicera --lage             vad som kör på Radxan
   publicera --matning [G,...]  prova grafikvägar på TV:n: auto, egl, angle, mjukvara
@@ -46,13 +48,11 @@ def granska(k):
             sys.exit(f'Ogiltigt värde för "{namn}" i radxa.local.json: {k.get(namn)!r}')
 
 
-def ssh(k, kommando, data=None, tty=False):
+def ssh(k, kommando, data=None):
     """Allt går i en enda anslutning, så att lösenordet bara behövs en gång."""
     rad = ['ssh', '-p', str(int(k.get('port') or 22)), '-o', 'ConnectTimeout=10']
     if k.get('nyckel'):
         rad += ['-i', str(Path(k['nyckel']).expanduser())]
-    if tty:
-        rad.append('-t')
     try:
         return subprocess.run([*rad, f'{k["anvandare"]}@{k["vard"]}', kommando], input=data).returncode
     except FileNotFoundError:
@@ -110,17 +110,18 @@ def forhandsvisa():
 def main():
     a = sys.argv[1:]
     val, arg = (a[0] if a else ''), a[1] if len(a) > 1 else ''
-    if not re.fullmatch(r'[\w.,-]*', arg) or len(a) > 2 or val not in ('', '--forhandsvisa', '--installera', '--aterstall', '--lage', '--matning', '--logg'):
+    if not re.fullmatch(r'[\w.,-]*', arg) or len(a) > 2 or val not in ('', '--zip', '--forhandsvisa', '--starta', '--stoppa', '--aterstall', '--lage', '--matning', '--logg'):
         sys.exit(__doc__)
+    if val == '--zip':
+        import paketera
+        return paketera.zippa(bygg())
     if val == '--forhandsvisa':
         return forhandsvisa()
     k = konf()
-    if val in ('', '--installera'):
+    if not val:
         kod = publicera(k)
         if kod:
             print('Publiceringen misslyckades. Den förra versionen är kvar.')
-        elif val:
-            kod = ssh(k, f'sudo bash {k["katalog"]}/aktuell/radxa/installera.sh', tty=True)
         return kod
     return ssh(k, f'python3 {k["katalog"]}/aktuell/radxa/aktivera.py {val[2:]} {arg}')
 
