@@ -2,6 +2,7 @@
 
 figur_<namn>  posark, 3 x 2: idle, happy, sad, hold, jolt, run
 spring_<namn> springsteg, 3 x 2: run0 till run5. Saknas arket används run.
+kul_<namn>    roliga rörelser, 3 x 2: smyg0, smyg1, broms, snubbel, dans0, dans1. Får saknas.
 
 Kräver numpy, scipy och Pillow. Kör: python3 verktyg/figs.py
 """
@@ -23,6 +24,8 @@ FOT = {'happy': ('rut', 'beep', 'uffe', 'gosta')}
 POSER = ['idle', 'happy', 'sad', 'hold', 'jolt', 'run']
 # springarkets storlek mot posarkets, mätt på huvudet
 SKALA = {'rut': 1.04, 'beep': 1.03, 'uffe': 1.05, 'nova': 1.08, 'gosta': .97, 'bubu': 1.09, 'klant': 1.13, 'micke': 1.07}
+SKALA_KUL = {}
+KUL = ['smyg0', 'smyg1', 'broms', 'snubbel', 'dans0', 'dans1']
 # den som sträcker på halsen i språnget flyttas så många pixlar framåt, annars backar kroppen
 STRACK = {'gosta': 14}
 
@@ -122,12 +125,31 @@ def spring(namn, k):
     return ut
 
 
+def kul(namn, k):
+    """Smyg, broms, snubbel och segerdans. Fötterna bestämmer mitten, utom i snubblet som vrids kring kroppen."""
+    farg, tackning, masker = dela(hitta('kul_' + namn), k)
+    ramar = [ram(m) for m in masker]
+    ut = {}
+    for j, pose in enumerate(KUL):
+        y0, y1, x0, x1 = ramar[j]
+        ys, xs = np.where(masker[j])
+        mark = y1 if pose == 'snubbel' else max(r[1] for r in (ramar[:3] if j < 3 else ramar[4:]))
+        fx = xs[ys > y1 - 40]
+        ox = (fx.min() + fx.max()) / 2 if pose.startswith('dans') else xs.mean()
+        rgba = np.dstack([farg, tackning * 255 * masker[j]])[y0:y1, x0:x1]
+        ut[pose] = packa(rgba, ox - x0, mark - y0, SKALA_KUL.get(namn, SKALA.get(namn, 1)))
+        print(f'  {namn} {pose}: {y1 - y0} px hög, {mark - y1} px över marken')
+    return ut
+
+
 def main():
     ut = []
     for namn, k in FIGURER:
         f = poser(namn, k)
         if hitta('spring_' + namn):
             f |= spring(namn, k)
+        if hitta('kul_' + namn):
+            f |= kul(namn, k)
         ut.append(f)
         print(namn, {p: v[1:] for p, v in f.items()})
     UT.write_text('const FIGS=' + json.dumps(ut, separators=(',', ':')) + ';\n')
